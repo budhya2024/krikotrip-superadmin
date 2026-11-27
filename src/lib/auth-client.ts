@@ -58,23 +58,23 @@ export interface NeonAuthClient {
   emailOtp: {
     sendVerificationOtp: (params: SendVerificationOtpInput) => Promise<{
       data?: unknown
-      error?: { message?: string } | null
+      error?: AuthClientError | null
     }>
     resetPassword: (params: ResetPasswordInput) => Promise<{
       data?: unknown
-      error?: { message?: string } | null
+      error?: AuthClientError | null
     }>
   }
   updateUser: (params: { name?: string }) => Promise<{
     data?: unknown
-    error?: { message?: string } | null
+    error?: AuthClientError | null
   }>
   changeEmail: (params: {
     newEmail: string
     callbackURL?: string
   }) => Promise<{
     data?: unknown
-    error?: { message?: string } | null
+    error?: AuthClientError | null
   }>
   changePassword: (params: {
     currentPassword: string
@@ -82,7 +82,7 @@ export interface NeonAuthClient {
     revokeOtherSessions?: boolean
   }) => Promise<{
     data?: unknown
-    error?: { message?: string } | null
+    error?: AuthClientError | null
   }>
 }
 
@@ -91,3 +91,28 @@ const authBaseUrl = new URL(AUTH_PROXY_PATH, window.location.origin).toString()
 export const authClient = createAuthClient(authBaseUrl, {
   adapter: BetterAuthReactAdapter(),
 }) as unknown as NeonAuthClient
+
+export const readAuthError = (error: unknown): AuthClientError | null => {
+  if (typeof error !== 'object' || error === null || !('status' in error) || typeof error.status !== 'number') {
+    return null
+  }
+  return {
+    status: error.status,
+    ...('message' in error && typeof error.message === 'string' ? { message: error.message } : {}),
+    ...('code' in error && typeof error.code === 'string' ? { code: error.code } : {}),
+  }
+}
+
+export async function runAuthCall<T>(
+  call: () => Promise<T>,
+): Promise<T | { data: null; error: AuthClientError }> {
+  try {
+    return await call()
+  } catch (error: unknown) {
+    const authError = readAuthError(error)
+    if (authError) {
+      return { data: null, error: authError }
+    }
+    throw error
+  }
+}

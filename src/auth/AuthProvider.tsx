@@ -11,7 +11,7 @@ import { fetchAdminSession, type AdminUser } from '../api/admin'
 import { ApiError } from '../lib/api-error'
 import { env } from '../config/env'
 import { clearAccessToken } from '../lib/access-token'
-import { authClient, type AuthClientError } from '../lib/auth-client'
+import { authClient, runAuthCall, type AuthClientError } from '../lib/auth-client'
 import { queryClient } from '../lib/query-client'
 import { AuthContext, type SignInResult } from './auth-context'
 
@@ -109,7 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (email: string, password: string): Promise<SignInResult> => {
       try {
-        const { error } = await authClient.signIn.email({ email, password })
+        const { error } = await runAuthCall(() => authClient.signIn.email({ email, password }))
         if (error) {
           return { success: false, error: describePasswordSignInError(error) }
         }
@@ -123,7 +123,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const sendSignInCode = useCallback(async (email: string): Promise<SignInResult> => {
     try {
-      const { error } = await authClient.emailOtp.sendVerificationOtp({ email, type: 'sign-in' })
+      const { error } = await runAuthCall(() =>
+        authClient.emailOtp.sendVerificationOtp({ email, type: 'sign-in' }),
+      )
       if (error && isRateLimited(error)) {
         return { success: false, error: TOO_MANY_ATTEMPTS }
       }
@@ -136,7 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithCode = useCallback(
     async (email: string, code: string): Promise<SignInResult> => {
       try {
-        const { error } = await authClient.signIn.emailOtp({ email, otp: code })
+        const { error } = await runAuthCall(() => authClient.signIn.emailOtp({ email, otp: code }))
         if (error) {
           return { success: false, error: describeCodeSignInError(error) }
         }

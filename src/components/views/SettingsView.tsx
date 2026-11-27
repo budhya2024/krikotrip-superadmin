@@ -26,7 +26,7 @@ import {
 import type { AgencySettings } from '../../types';
 import { useTheme } from '../../context/use-theme';
 import { useAuth } from '../../auth/use-auth';
-import { authClient } from '../../lib/auth-client';
+import { authClient, runAuthCall } from '../../lib/auth-client';
 import { updateAdminProfile } from '../../api/admin';
 import { uploadAdminImage } from '../../api/media';
 import {
@@ -261,14 +261,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
 
     try {
-      const res = await authClient.changePassword({
-        currentPassword,
-        newPassword,
-        revokeOtherSessions: true,
-      });
+      const res = await runAuthCall(() =>
+        authClient.changePassword({
+          currentPassword,
+          newPassword,
+          revokeOtherSessions: true,
+        }),
+      );
 
       if (res?.error) {
-        setPasswordError(res.error.message || 'Failed to update password.');
+        const isWrongCurrentPassword =
+          res.error.status === 401 ||
+          res.error.code === 'INVALID_PASSWORD' ||
+          /invalid (email or )?password/i.test(res.error.message ?? '');
+        setPasswordError(
+          isWrongCurrentPassword
+            ? 'Current password is incorrect.'
+            : res.error.message || 'Failed to update password.',
+        );
         return;
       }
 

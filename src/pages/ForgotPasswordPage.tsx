@@ -17,7 +17,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import brandLogo from '../assets/images/brand-logo.png'
-import { authClient } from '../lib/auth-client'
+import { authClient, runAuthCall } from '../lib/auth-client'
 
 const step1Schema = z.object({
   email: z.string().trim().min(1, 'Email is required').email('Please enter a valid email address'),
@@ -130,11 +130,13 @@ export function ForgotPasswordPage() {
   const onResetPassword = async (values: Step2FormValues) => {
     setAuthError(null)
     try {
-      const res = await authClient.emailOtp.resetPassword({
-        email: submittedEmail,
-        otp: values.otp,
-        password: values.password,
-      })
+      const res = await runAuthCall(() =>
+        authClient.emailOtp.resetPassword({
+          email: submittedEmail,
+          otp: values.otp,
+          password: values.password,
+        }),
+      )
 
       if (res?.error) {
         const msg = res.error.message?.toLowerCase() ?? ''
