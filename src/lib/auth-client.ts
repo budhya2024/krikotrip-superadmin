@@ -1,6 +1,6 @@
 import { createAuthClient } from '@neon/auth'
 import { BetterAuthReactAdapter } from '@neon/auth/react/adapters'
-import { env } from '../config/env'
+import { AUTH_PROXY_PATH } from '../config/env'
 
 export interface AuthTokenResponse {
   data?: {
@@ -33,12 +33,21 @@ export interface AuthSessionData {
   }
 }
 
+export interface AuthClientError {
+  message?: string
+  status?: number
+  code?: string
+}
+
+export interface SignInResponse {
+  data?: AuthSessionData | null
+  error?: AuthClientError | null
+}
+
 export interface NeonAuthClient {
   signIn: {
-    email: (params: { email: string; password: string }) => Promise<{
-      data?: AuthSessionData | null
-      error?: { message?: string; status?: number; code?: string } | null
-    }>
+    email: (params: { email: string; password: string }) => Promise<SignInResponse>
+    emailOtp: (params: { email: string; otp: string }) => Promise<SignInResponse>
   }
   signOut: () => Promise<void>
   getSession: () => Promise<{
@@ -77,6 +86,8 @@ export interface NeonAuthClient {
   }>
 }
 
-export const authClient = createAuthClient(env.VITE_NEON_AUTH_URL, {
+const authBaseUrl = new URL(AUTH_PROXY_PATH, window.location.origin).toString()
+
+export const authClient = createAuthClient(authBaseUrl, {
   adapter: BetterAuthReactAdapter(),
 }) as unknown as NeonAuthClient

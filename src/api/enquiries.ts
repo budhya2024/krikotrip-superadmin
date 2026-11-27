@@ -167,19 +167,19 @@ export async function fetchAdminEnquiries(
   if (params?.limit) query.set('limit', String(params.limit))
 
   const qs = query.toString()
-  const url = `/api/v1/admin/enquiries${qs ? `?${qs}` : ''}`
+  const url = `/admin/enquiries${qs ? `?${qs}` : ''}`
   return http.get(url) as unknown as Promise<AdminEnquiriesListResponse>
 }
 
 export async function fetchAdminEnquiryById(id: string): Promise<AdminEnquiryDetail> {
-  const res = (await http.get(`/api/v1/admin/enquiries/${id}`)) as unknown as AdminEnquiryDetailResponse
+  const res = (await http.get(`/admin/enquiries/${id}`)) as unknown as AdminEnquiryDetailResponse
   return res.data
 }
 
 export async function updateAdminEnquiryStatus(
   input: UpdateEnquiryStatusInput,
 ): Promise<AdminEnquiryDetail> {
-  const res = (await http.patch(`/api/v1/admin/enquiries/${input.id}/status`, {
+  const res = (await http.patch(`/admin/enquiries/${input.id}/status`, {
     status: input.status,
     note: input.note,
     cancelReason: input.cancelReason,
@@ -190,7 +190,7 @@ export async function updateAdminEnquiryStatus(
 export async function updateAdminEnquiryPricing(
   input: UpdateEnquiryPricingInput,
 ): Promise<AdminEnquiryDetail> {
-  const res = (await http.put(`/api/v1/admin/enquiries/${input.id}/pricing`, {
+  const res = (await http.put(`/admin/enquiries/${input.id}/pricing`, {
     baseCostPaise: input.baseCostPaise,
     markupPercent: input.markupPercent,
     taxPercent: input.taxPercent,
@@ -202,7 +202,7 @@ export async function updateAdminEnquiryPricing(
 export async function updateAdminEnquiryTripDetails(
   input: UpdateEnquiryTripDetailsInput,
 ): Promise<AdminEnquiryDetail> {
-  const res = (await http.patch(`/api/v1/admin/enquiries/${input.id}/trip-details`, {
+  const res = (await http.patch(`/admin/enquiries/${input.id}/trip-details`, {
     hotelCategory: input.hotelCategory,
     mealPlan: input.mealPlan,
     pickupPoint: input.pickupPoint,
@@ -217,7 +217,7 @@ export async function updateAdminEnquiryTripDetails(
 export async function updateAdminEnquiryPayment(
   input: UpdateEnquiryPaymentInput,
 ): Promise<AdminEnquiryDetail> {
-  const res = (await http.patch(`/api/v1/admin/enquiries/${input.id}/payment`, {
+  const res = (await http.patch(`/admin/enquiries/${input.id}/payment`, {
     paymentStatus: input.paymentStatus,
     amountPaidPaise: input.amountPaidPaise,
     paymentMode: input.paymentMode,
@@ -226,7 +226,7 @@ export async function updateAdminEnquiryPayment(
 }
 
 export async function deleteAdminEnquiry(id: string): Promise<void> {
-  await http.delete(`/api/v1/admin/enquiries/${id}`)
+  await http.delete(`/admin/enquiries/${id}`)
 }
 
 export async function exportEnquiriesCsv(params?: ListAdminEnquiriesParams): Promise<void> {
@@ -240,7 +240,7 @@ export async function exportEnquiriesCsv(params?: ListAdminEnquiriesParams): Pro
   if (params?.to) query.set('to', params.to)
 
   const qs = query.toString()
-  const url = `/api/v1/admin/enquiries/export${qs ? `?${qs}` : ''}`
+  const url = `/admin/enquiries/export${qs ? `?${qs}` : ''}`
   const response = (await http.get(url, { responseType: 'blob' })) as unknown as {
     data?: BlobPart
   }

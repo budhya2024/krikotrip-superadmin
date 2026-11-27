@@ -24,6 +24,20 @@ function parseTokenExpiry(token: string): number {
   }
 }
 
+const isJwt = (value: unknown): value is string =>
+  typeof value === 'string' && value.split('.').length === 3
+
+async function readSessionJwt(): Promise<string | null> {
+  const session = await authClient.getSession()
+  const sessionToken = session.data?.session.token
+  if (isJwt(sessionToken)) {
+    return sessionToken
+  }
+  const res = (await authClient.token()) as TokenResult
+  const token = res.data?.token
+  return isJwt(token) ? token : null
+}
+
 export async function getAccessToken(forceRefresh = false): Promise<string | null> {
   const now = Date.now()
   if (!forceRefresh && cachedToken && cachedExp - now > 60_000) {
@@ -31,16 +45,10 @@ export async function getAccessToken(forceRefresh = false): Promise<string | nul
   }
 
   try {
-    const res = (await authClient.token()) as TokenResult
-    const token = res?.data?.token
-    if (typeof token === 'string' && token.length > 0) {
-      cachedToken = token
-      cachedExp = parseTokenExpiry(token)
-      return token
-    }
-    cachedToken = null
-    cachedExp = 0
-    return null
+    const token = await readSessionJwt()
+    cachedToken = token
+    cachedExp = token ? parseTokenExpiry(token) : 0
+    return token
   } catch {
     cachedToken = null
     cachedExp = 0

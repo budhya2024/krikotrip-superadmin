@@ -15,7 +15,7 @@ import {
   List,
 } from 'lucide-react';
 import type { BlogPost } from '../../types';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/use-theme';
 import { DeleteConfirmModal } from '../common/DeleteConfirmModal';
 import { ArticleEditorModal, type SavedArticlePayload } from './ArticleEditorModal';
 import {

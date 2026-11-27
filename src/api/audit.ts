@@ -45,10 +45,10 @@ export async function fetchAdminAuditLogs(
   if (params?.actorType) query.set('actorType', params.actorType)
 
   const queryString = query.toString() ? `?${query.toString()}` : ''
-  const res = await http.get<{ data: AdminAuditLogsResponse }>(
+  const res = (await http.get(
     `/admin/audit-logs${queryString}`,
-  )
-  return res.data.data
+  )) as { data: AdminAuditLogsResponse }
+  return res.data
 }
 
 export function useAdminAuditLogsQuery(params?: AdminAuditLogsParams) {

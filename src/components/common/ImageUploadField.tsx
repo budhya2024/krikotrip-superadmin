@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react'
 import { AlertCircle, Loader2, RefreshCw, Upload } from 'lucide-react'
 import { uploadAdminImage } from '../../api/media'
-import { useTheme } from '../../context/ThemeContext'
+import { useTheme } from '../../context/use-theme'
 
 interface ImageUploadFieldProps {
   label?: string

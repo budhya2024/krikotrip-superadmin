@@ -35,21 +35,21 @@ export interface UpdateThemeInput {
 }
 
 export async function fetchAdminThemes(): Promise<AdminTheme[]> {
-  const res = (await http.get('/api/v1/admin/themes')) as {
+  const res = (await http.get('/admin/themes')) as {
     data: AdminTheme[]
   }
   return res.data
 }
 
 export async function fetchThemeById(id: string): Promise<AdminTheme> {
-  const res = (await http.get(`/api/v1/admin/themes/${id}`)) as {
+  const res = (await http.get(`/admin/themes/${id}`)) as {
     data: AdminTheme
   }
   return res.data
 }
 
 export async function createTheme(input: CreateThemeInput): Promise<AdminTheme> {
-  const res = (await http.post('/api/v1/admin/themes', input)) as {
+  const res = (await http.post('/admin/themes', input)) as {
     data: AdminTheme
   }
   return res.data
@@ -59,7 +59,7 @@ export async function updateTheme(
   id: string,
   input: UpdateThemeInput,
 ): Promise<AdminTheme> {
-  const res = (await http.put(`/api/v1/admin/themes/${id}`, input)) as {
+  const res = (await http.put(`/admin/themes/${id}`, input)) as {
     data: AdminTheme
   }
   return res.data
@@ -69,20 +69,20 @@ export async function toggleThemeActive(
   id: string,
   isActive: boolean,
 ): Promise<AdminTheme> {
-  const res = (await http.patch(`/api/v1/admin/themes/${id}/active`, {
+  const res = (await http.patch(`/admin/themes/${id}/active`, {
     isActive,
   })) as { data: AdminTheme }
   return res.data
 }
 
 export async function deleteTheme(id: string): Promise<void> {
-  await http.delete(`/api/v1/admin/themes/${id}`)
+  await http.delete(`/admin/themes/${id}`)
 }
 
 export async function reorderThemes(
   items: { id: string; displayOrder: number }[],
 ): Promise<void> {
-  await http.put('/api/v1/admin/themes/order', { items })
+  await http.put('/admin/themes/order', { items })
 }
 
 export function useThemesQuery() {

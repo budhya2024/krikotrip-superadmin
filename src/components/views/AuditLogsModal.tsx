@@ -10,8 +10,18 @@ import {
   Calendar,
   Activity,
 } from 'lucide-react';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/use-theme';
 import { useAdminAuditLogsQuery } from '../../api/audit';
+
+const ACTOR_TYPE_OPTIONS = [
+  { value: '', label: 'All Actors' },
+  { value: 'super_admin', label: 'Super Admin' },
+  { value: 'customer', label: 'Customer' },
+  { value: 'vendor_member', label: 'Vendor Member' },
+  { value: 'system', label: 'System' },
+] as const;
+
+type ActorTypeFilter = (typeof ACTOR_TYPE_OPTIONS)[number]['value'];
 
 interface AuditLogsModalProps {
   isOpen: boolean;
@@ -25,9 +35,7 @@ export const AuditLogsModal: React.FC<AuditLogsModalProps> = ({
   const { theme } = useTheme();
   const [page, setPage] = useState<number>(1);
   const [entityTypeFilter, setEntityTypeFilter] = useState<string>('');
-  const [actorTypeFilter, setActorTypeFilter] = useState<
-    'super_admin' | 'customer' | 'vendor_member' | 'system' | ''
-  >('');
+  const [actorTypeFilter, setActorTypeFilter] = useState<ActorTypeFilter>('');
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
 
   const { data, isLoading } = useAdminAuditLogsQuery({
@@ -92,16 +100,20 @@ export const AuditLogsModal: React.FC<AuditLogsModalProps> = ({
             <select
               value={actorTypeFilter}
               onChange={(e) => {
-                setActorTypeFilter(e.target.value as any);
+                const selected = ACTOR_TYPE_OPTIONS.find(
+                  (option) => option.value === e.target.value,
+                );
+                if (!selected) return;
+                setActorTypeFilter(selected.value);
                 setPage(1);
               }}
               className="px-2.5 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
             >
-              <option value="">All Actors</option>
-              <option value="super_admin">Super Admin</option>
-              <option value="customer">Customer</option>
-              <option value="vendor_member">Vendor Member</option>
-              <option value="system">System</option>
+              {ACTOR_TYPE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
             </select>
           </div>
         </div>

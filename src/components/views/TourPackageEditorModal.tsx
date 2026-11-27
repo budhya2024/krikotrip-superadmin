@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   X,
   MapPin,
@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Tour, ItineraryDay, TourFaq } from '../../types';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/use-theme';
 import { ImageUploadField } from '../common/ImageUploadField';
 import { useDestinationsQuery } from '../../api/destinations';
 import { useThemesQuery } from '../../api/themes';
@@ -29,7 +29,10 @@ import {
   useAdminPackageQuery,
   useCreatePackageMutation,
   useUpdatePackageMutation,
+  type AdminPackageDetail,
   type CreatePackageInput,
+  type ItineraryDayItem,
+  type PackageFaqItem,
   type TravelType,
   type PackageCategory,
   type PackageStatus,
@@ -59,244 +62,335 @@ const toPackageStatus = (val: string): PackageStatus => {
   return 'published';
 };
 
+const DEFAULT_FEATURED_IMAGE =
+  'https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80';
+
+const DEFAULT_HIGHLIGHTS = [
+  'Private chauffeured airport transfers in premium climate-controlled vehicles',
+  'Exclusive boutique heritage stays and 4-star waterfront accommodations',
+  'Curated sightseeing itinerary with priority monument entry passes',
+  '24/7 dedicated local tour coordinator and concierge support',
+];
+
+const DEFAULT_ITINERARY: ItineraryDay[] = [
+  {
+    dayNumber: 1,
+    title: 'Arrival & Welcome Reception',
+    description: 'Meet our tour chauffeur at airport, check into resort, and relax.',
+    transport: 'Private Luxury Vehicle',
+    activities: 'Airport Pick-up, Check-in, Sunset walk',
+    meals: 'Dinner Included',
+    accommodation: 'Premium Beach Resort',
+    highlightPhotos: [
+      'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80',
+    ],
+  },
+];
+
+const DEFAULT_INCLUSIONS = [
+  'Luxury hotel & heritage resort accommodation on twin sharing basis',
+  'Daily lavish buffet breakfast & chef-curated regional dinners',
+  'Private dedicated air-conditioned tourist vehicle for transfers & sightseeing',
+  'All toll taxes, parking charges, driver allowances & permit processing',
+];
+
+const DEFAULT_EXCLUSIONS = [
+  'Domestic or international flights / train tickets to destination',
+  'Personal expenses such as laundry, alcoholic beverages, and minibar usage',
+  'Optional adventure activities and water sports gear rentals',
+  'Mandatory 5% GST surcharge at final check-out',
+];
+
+const DEFAULT_FAQS: TourFaq[] = [
+  {
+    id: 'faq-1',
+    question: 'What is the best time of year to book this package?',
+    answer: 'Peak travel season runs from October through April with pleasant temperatures, calm waters, and crystal clear skies.',
+  },
+  {
+    id: 'faq-2',
+    question: 'Are all inner-line permits and entry passes included?',
+    answer: 'Yes! All required tourist permits, environmental fees, and monument entry passes mentioned in the itinerary are fully pre-cleared by our ground team.',
+  },
+];
+
+const TOUR_CATEGORY_BY_PACKAGE_CATEGORY: Record<PackageCategory, Tour['category']> = {
+  adventure: 'Adventure',
+  luxury: 'Luxury',
+  honeymoon: 'Honeymoon',
+  family: 'Family',
+  cultural: 'Cultural',
+};
+
+const TOUR_STATUS_BY_PACKAGE_STATUS: Record<PackageStatus, Tour['status']> = {
+  published: 'Published',
+  draft: 'Draft',
+  archived: 'Archived',
+};
+
+type EditorTab = 'basic' | 'about' | 'itinerary' | 'includes' | 'faqs';
+
+interface TourFormState {
+  title: string;
+  slug: string;
+  subtitle: string;
+  destinationId: string;
+  destinationName: string;
+  locationLabel: string;
+  country: string;
+  category: Tour['category'];
+  travelType: string;
+  duration: string;
+  price: number;
+  originalPrice: number;
+  seatsAvailable: number;
+  featuredImage: string;
+  status: Tour['status'];
+  isFeatured: boolean;
+  featuredRank: number;
+  badgeLabel: string;
+  selectedThemeIds: string[];
+  description: string;
+  overview: string;
+  highlights: string[];
+  hotelName: string;
+  hotelStars: number;
+  hotelRoom: string;
+  hotelAmenities: string[];
+  groupSize: string;
+  languages: string;
+  bestSeason: string;
+  startingPoint: string;
+  endingPoint: string;
+  seoTitle: string;
+  metaDescription: string;
+  itinerary: ItineraryDay[];
+  inclusions: string[];
+  exclusions: string[];
+  faqs: TourFaq[];
+}
+
+const buildTourForm = (tour: Tour | null): TourFormState => ({
+  title: tour?.title || '',
+  slug: '',
+  subtitle: '',
+  destinationId: '',
+  destinationName: tour?.destination || '',
+  locationLabel: '',
+  country: tour?.country || 'India',
+  category: tour?.category || 'Luxury',
+  travelType: 'couple',
+  duration: tour?.duration || '6 Days / 5 Nights',
+  price: tour?.price || 25000,
+  originalPrice: 0,
+  seatsAvailable: tour?.seatsAvailable || 10,
+  featuredImage: tour?.featuredImage || DEFAULT_FEATURED_IMAGE,
+  status: tour?.status || 'Published',
+  isFeatured: false,
+  featuredRank: 1,
+  badgeLabel: '',
+  selectedThemeIds: [],
+  description:
+    tour?.description || 'Experience the pinnacle of travel luxury and adventure with KrikoTrip.',
+  overview: '',
+  highlights: tour?.highlights || DEFAULT_HIGHLIGHTS,
+  hotelName: '',
+  hotelStars: 4,
+  hotelRoom: '',
+  hotelAmenities: [],
+  groupSize: '2-12 travelers',
+  languages: 'English, Hindi',
+  bestSeason: 'Oct - May',
+  startingPoint: '',
+  endingPoint: '',
+  seoTitle: '',
+  metaDescription: '',
+  itinerary: tour?.itinerary || DEFAULT_ITINERARY,
+  inclusions: tour?.inclusions || DEFAULT_INCLUSIONS,
+  exclusions: tour?.exclusions || DEFAULT_EXCLUSIONS,
+  faqs: tour?.faqs || DEFAULT_FAQS,
+});
+
+const toItineraryDay = (day: ItineraryDayItem): ItineraryDay => ({
+  dayNumber: day.dayNumber,
+  title: day.title,
+  description: day.description,
+  transport: day.transport || '',
+  activities: Array.isArray(day.activities) ? day.activities.join(', ') : '',
+  meals: day.meals || '',
+  accommodation: day.stay || '',
+  highlightPhotos: (day.media || []).map((m) => m.url),
+});
+
+const toTourFaq = (faq: PackageFaqItem, index: number): TourFaq => ({
+  id: faq.id || `faq-${index}`,
+  question: faq.question,
+  answer: faq.answer,
+});
+
+const applyPackageDetail = (form: TourFormState, detail: AdminPackageDetail): TourFormState => ({
+  ...form,
+  title: detail.title,
+  slug: detail.slug,
+  subtitle: detail.subtitle || '',
+  destinationId: detail.destination.id,
+  destinationName: detail.destination.name,
+  locationLabel: detail.locationLabel,
+  country: detail.country,
+  category: TOUR_CATEGORY_BY_PACKAGE_CATEGORY[detail.category],
+  travelType: detail.travelType,
+  duration: `${detail.days} Days / ${detail.nights} Nights`,
+  price: Math.round(detail.pricePaise / 100),
+  originalPrice: detail.originalPricePaise ? Math.round(detail.originalPricePaise / 100) : 0,
+  seatsAvailable: detail.seatsAvailable ?? 10,
+  featuredImage: detail.coverImageUrl || '',
+  status: TOUR_STATUS_BY_PACKAGE_STATUS[detail.status],
+  isFeatured: detail.isFeatured,
+  featuredRank: detail.featuredRank || 1,
+  badgeLabel: detail.badgeLabel || '',
+  selectedThemeIds: detail.themeIds || [],
+  description: detail.shortDescription,
+  overview: detail.overview,
+  highlights: detail.highlights || [],
+  inclusions: detail.inclusions || [],
+  exclusions: detail.exclusions || [],
+  ...(detail.hotel && {
+    hotelName: detail.hotel.name || '',
+    hotelStars: detail.hotel.stars || 4,
+    hotelRoom: detail.hotel.room || '',
+    hotelAmenities: detail.hotel.amenities || [],
+  }),
+  ...(detail.tripFacts && {
+    groupSize: detail.tripFacts.groupSize || '2-12 travelers',
+    languages: detail.tripFacts.languages || 'English, Hindi',
+    bestSeason: detail.tripFacts.bestSeason || 'Oct - May',
+    startingPoint: detail.tripFacts.startingPoint || '',
+    endingPoint: detail.tripFacts.endingPoint || '',
+  }),
+  ...(detail.seo && {
+    seoTitle: detail.seo.title || '',
+    metaDescription: detail.seo.metaDescription || '',
+  }),
+  ...(detail.itinerary && detail.itinerary.length > 0 && {
+    itinerary: detail.itinerary.map(toItineraryDay),
+  }),
+  ...(detail.faqs && detail.faqs.length > 0 && {
+    faqs: detail.faqs.map(toTourFaq),
+  }),
+});
+
+const buildInitialTourForm = (
+  tour: Tour | null,
+  detail: AdminPackageDetail | undefined,
+): TourFormState => {
+  const form = buildTourForm(tour);
+  return detail ? applyPackageDetail(form, detail) : form;
+};
+
+const findDefaultDestination = <T extends { name: string; slug: string }>(
+  destinations: T[] | undefined,
+  preferredName: string,
+): T | undefined => {
+  const preferred = preferredName.toLowerCase();
+  const matching = preferred
+    ? destinations?.find(
+        (d) => d.name.toLowerCase() === preferred || d.slug.toLowerCase() === preferred,
+      )
+    : undefined;
+  return matching ?? destinations?.[0];
+};
+
 interface TourPackageEditorModalProps {
   isOpen: boolean;
   onClose: () => void;
   tour: Tour | null;
   packageId?: string | null;
   onSave?: (tour: Tour) => void;
-  initialTab?: 'basic' | 'about' | 'itinerary' | 'includes' | 'faqs';
+  initialTab?: EditorTab;
 }
 
-export const TourPackageEditorModal: React.FC<TourPackageEditorModalProps> = ({
-  isOpen,
+interface TourPackageEditorFormProps {
+  onClose: () => void;
+  tour: Tour | null;
+  packageId: string | null;
+  packageDetail: AdminPackageDetail | undefined;
+  onSave?: (tour: Tour) => void;
+  initialTab: EditorTab;
+}
+
+const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
   onClose,
   tour,
-  packageId,
+  packageId: effectiveId,
+  packageDetail,
   onSave,
-  initialTab = 'basic',
+  initialTab,
 }) => {
   const { theme } = useTheme();
-  const [activeTab, setActiveTab] = useState<'basic' | 'about' | 'itinerary' | 'includes' | 'faqs'>(
-    initialTab
-  );
+  const [activeTab, setActiveTab] = useState<EditorTab>(initialTab);
 
   const { data: destinationsData } = useDestinationsQuery();
   const { data: themesData } = useThemesQuery();
 
-  const effectiveId = packageId || (tour && !tour.id.startsWith('TR-') ? tour.id : null);
-  const { data: packageDetail } = useAdminPackageQuery(effectiveId);
-
   const createMutation = useCreatePackageMutation();
   const updateMutation = useUpdatePackageMutation();
 
-  const [title, setTitle] = useState(tour?.title || '');
-  const [slug, setSlug] = useState('');
-  const [subtitle, setSubtitle] = useState('');
-  const [destinationId, setDestinationId] = useState('');
-  const [destination, setDestination] = useState(tour?.destination || '');
-  const [locationLabel, setLocationLabel] = useState('');
-  const [country, setCountry] = useState(tour?.country || 'India');
-  const [category, setCategory] = useState<Tour['category']>(tour?.category || 'Luxury');
-  const [travelType, setTravelType] = useState<string>('couple');
-  const [duration, setDuration] = useState(tour?.duration || '6 Days / 5 Nights');
-  const [price, setPrice] = useState<number>(tour?.price || 25000);
-  const [originalPrice, setOriginalPrice] = useState<number>(0);
-  const [seatsAvailable, setSeatsAvailable] = useState<number>(tour?.seatsAvailable || 10);
-  const [featuredImage, setFeaturedImage] = useState(
-    tour?.featuredImage ||
-    'https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80'
-  );
-  const [status, setStatus] = useState<Tour['status']>(tour?.status || 'Published');
-  const [isFeatured, setIsFeatured] = useState(false);
-  const [featuredRank, setFeaturedRank] = useState(1);
-  const [badgeLabel, setBadgeLabel] = useState('');
-  const [selectedThemeIds, setSelectedThemeIds] = useState<string[]>([]);
+  const [initialForm] = useState(() => buildInitialTourForm(tour, packageDetail));
+  const { country, featuredRank, seoTitle, metaDescription } = initialForm;
 
-  const [description, setDescription] = useState(
-    tour?.description ||
-    'Experience the pinnacle of travel luxury and adventure with KrikoTrip.'
-  );
-  const [overview, setOverview] = useState('');
-  const [highlights, setHighlights] = useState<string[]>(
-    tour?.highlights || [
-      'Private chauffeured airport transfers in premium climate-controlled vehicles',
-      'Exclusive boutique heritage stays and 4-star waterfront accommodations',
-      'Curated sightseeing itinerary with priority monument entry passes',
-      '24/7 dedicated local tour coordinator and concierge support',
-    ]
-  );
+  const [title, setTitle] = useState(initialForm.title);
+  const [slug, setSlug] = useState(initialForm.slug);
+  const [subtitle, setSubtitle] = useState(initialForm.subtitle);
+  const [selectedDestinationId, setSelectedDestinationId] = useState(initialForm.destinationId);
+  const [locationLabel, setLocationLabel] = useState(initialForm.locationLabel);
+  const [category, setCategory] = useState<Tour['category']>(initialForm.category);
+  const [travelType, setTravelType] = useState<string>(initialForm.travelType);
+  const [duration, setDuration] = useState(initialForm.duration);
+  const [price, setPrice] = useState<number>(initialForm.price);
+  const [originalPrice, setOriginalPrice] = useState<number>(initialForm.originalPrice);
+  const [seatsAvailable, setSeatsAvailable] = useState<number>(initialForm.seatsAvailable);
+  const [featuredImage, setFeaturedImage] = useState(initialForm.featuredImage);
+  const [status, setStatus] = useState<Tour['status']>(initialForm.status);
+  const [isFeatured, setIsFeatured] = useState(initialForm.isFeatured);
+  const [badgeLabel, setBadgeLabel] = useState(initialForm.badgeLabel);
+  const [selectedThemeIds, setSelectedThemeIds] = useState<string[]>(initialForm.selectedThemeIds);
+
+  const [description, setDescription] = useState(initialForm.description);
+  const [overview, setOverview] = useState(initialForm.overview);
+  const [highlights, setHighlights] = useState<string[]>(initialForm.highlights);
   const [newHighlightInput, setNewHighlightInput] = useState('');
 
-  const [hotelName, setHotelName] = useState('');
-  const [hotelStars, setHotelStars] = useState(4);
-  const [hotelRoom, setHotelRoom] = useState('');
-  const [hotelAmenities, setHotelAmenities] = useState<string[]>([]);
+  const [hotelName, setHotelName] = useState(initialForm.hotelName);
+  const [hotelStars, setHotelStars] = useState(initialForm.hotelStars);
+  const [hotelRoom, setHotelRoom] = useState(initialForm.hotelRoom);
+  const [hotelAmenities, setHotelAmenities] = useState<string[]>(initialForm.hotelAmenities);
   const [newAmenityInput, setNewAmenityInput] = useState('');
 
-  const [groupSize, setGroupSize] = useState('2-12 travelers');
-  const [languages, setLanguages] = useState('English, Hindi');
-  const [bestSeason, setBestSeason] = useState('Oct - May');
-  const [startingPoint, setStartingPoint] = useState('');
-  const [endingPoint, setEndingPoint] = useState('');
+  const [groupSize, setGroupSize] = useState(initialForm.groupSize);
+  const [languages, setLanguages] = useState(initialForm.languages);
+  const [bestSeason, setBestSeason] = useState(initialForm.bestSeason);
+  const [startingPoint, setStartingPoint] = useState(initialForm.startingPoint);
+  const [endingPoint, setEndingPoint] = useState(initialForm.endingPoint);
 
-  const [seoTitle, setSeoTitle] = useState('');
-  const [metaDescription, setMetaDescription] = useState('');
 
-  const [itinerary, setItinerary] = useState<ItineraryDay[]>(
-    tour?.itinerary || [
-      {
-        dayNumber: 1,
-        title: 'Arrival & Welcome Reception',
-        description: 'Meet our tour chauffeur at airport, check into resort, and relax.',
-        transport: 'Private Luxury Vehicle',
-        activities: 'Airport Pick-up, Check-in, Sunset walk',
-        meals: 'Dinner Included',
-        accommodation: 'Premium Beach Resort',
-        highlightPhotos: [
-          'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80',
-        ],
-      },
-    ]
-  );
+  const [itinerary, setItinerary] = useState<ItineraryDay[]>(initialForm.itinerary);
   const [expandedDays, setExpandedDays] = useState<Record<number, boolean>>({ 1: true });
   const [newPhotoUrl, setNewPhotoUrl] = useState<Record<number, string>>({});
 
-  const [inclusions, setInclusions] = useState<string[]>(
-    tour?.inclusions || [
-      'Luxury hotel & heritage resort accommodation on twin sharing basis',
-      'Daily lavish buffet breakfast & chef-curated regional dinners',
-      'Private dedicated air-conditioned tourist vehicle for transfers & sightseeing',
-      'All toll taxes, parking charges, driver allowances & permit processing',
-    ]
-  );
-  const [exclusions, setExclusions] = useState<string[]>(
-    tour?.exclusions || [
-      'Domestic or international flights / train tickets to destination',
-      'Personal expenses such as laundry, alcoholic beverages, and minibar usage',
-      'Optional adventure activities and water sports gear rentals',
-      'Mandatory 5% GST surcharge at final check-out',
-    ]
-  );
+  const [inclusions, setInclusions] = useState<string[]>(initialForm.inclusions);
+  const [exclusions, setExclusions] = useState<string[]>(initialForm.exclusions);
   const [newInclusionInput, setNewInclusionInput] = useState('');
   const [newExclusionInput, setNewExclusionInput] = useState('');
 
-  const [faqs, setFaqs] = useState<TourFaq[]>(
-    tour?.faqs || [
-      {
-        id: 'faq-1',
-        question: 'What is the best time of year to book this package?',
-        answer: 'Peak travel season runs from October through April with pleasant temperatures, calm waters, and crystal clear skies.',
-      },
-      {
-        id: 'faq-2',
-        question: 'Are all inner-line permits and entry passes included?',
-        answer: 'Yes! All required tourist permits, environmental fees, and monument entry passes mentioned in the itinerary are fully pre-cleared by our ground team.',
-      },
-    ]
-  );
+  const [faqs, setFaqs] = useState<TourFaq[]>(initialForm.faqs);
   const [newFaqQuestion, setNewFaqQuestion] = useState('');
   const [newFaqAnswer, setNewFaqAnswer] = useState('');
   const [expandedFaqs, setExpandedFaqs] = useState<Record<string, boolean>>({ 'faq-1': true });
 
-  useEffect(() => {
-    if (destinationsData && destinationsData.length > 0 && !destinationId) {
-      if (destination) {
-        const matching = destinationsData.find(
-          (d) => d.name.toLowerCase() === destination.toLowerCase() || d.slug.toLowerCase() === destination.toLowerCase()
-        );
-        if (matching) {
-          setDestinationId(matching.id);
-        } else {
-          setDestinationId(destinationsData[0]!.id);
-        }
-      } else {
-        setDestinationId(destinationsData[0]!.id);
-        setDestination(destinationsData[0]!.name);
-      }
-    }
-  }, [destinationsData, destination, destinationId]);
-
-  useEffect(() => {
-    if (packageDetail) {
-      setTitle(packageDetail.title);
-      setSlug(packageDetail.slug);
-      setSubtitle(packageDetail.subtitle || '');
-      setDestinationId(packageDetail.destination.id);
-      setDestination(packageDetail.destination.name);
-      setLocationLabel(packageDetail.locationLabel);
-      setCountry(packageDetail.country);
-      setCategory(
-        (packageDetail.category.charAt(0).toUpperCase() + packageDetail.category.slice(1)) as Tour['category']
-      );
-      setTravelType(packageDetail.travelType);
-      setDuration(`${packageDetail.days} Days / ${packageDetail.nights} Nights`);
-      setPrice(Math.round(packageDetail.pricePaise / 100));
-      setOriginalPrice(
-        packageDetail.originalPricePaise ? Math.round(packageDetail.originalPricePaise / 100) : 0
-      );
-      setSeatsAvailable(packageDetail.seatsAvailable ?? 10);
-      setFeaturedImage(packageDetail.coverImageUrl || '');
-      setStatus(
-        packageDetail.status === 'published'
-          ? 'Published'
-          : packageDetail.status === 'draft'
-          ? 'Draft'
-          : 'Archived'
-      );
-      setIsFeatured(packageDetail.isFeatured);
-      setFeaturedRank(packageDetail.featuredRank || 1);
-      setBadgeLabel(packageDetail.badgeLabel || '');
-      setSelectedThemeIds(packageDetail.themeIds || []);
-      setDescription(packageDetail.shortDescription);
-      setOverview(packageDetail.overview);
-      setHighlights(packageDetail.highlights || []);
-      setInclusions(packageDetail.inclusions || []);
-      setExclusions(packageDetail.exclusions || []);
-      if (packageDetail.hotel) {
-        setHotelName(packageDetail.hotel.name || '');
-        setHotelStars(packageDetail.hotel.stars || 4);
-        setHotelRoom(packageDetail.hotel.room || '');
-        setHotelAmenities(packageDetail.hotel.amenities || []);
-      }
-      if (packageDetail.tripFacts) {
-        setGroupSize(packageDetail.tripFacts.groupSize || '2-12 travelers');
-        setLanguages(packageDetail.tripFacts.languages || 'English, Hindi');
-        setBestSeason(packageDetail.tripFacts.bestSeason || 'Oct - May');
-        setStartingPoint(packageDetail.tripFacts.startingPoint || '');
-        setEndingPoint(packageDetail.tripFacts.endingPoint || '');
-      }
-      if (packageDetail.seo) {
-        setSeoTitle(packageDetail.seo.title || '');
-        setMetaDescription(packageDetail.seo.metaDescription || '');
-      }
-      if (packageDetail.itinerary && packageDetail.itinerary.length > 0) {
-        setItinerary(
-          packageDetail.itinerary.map((d) => ({
-            dayNumber: d.dayNumber,
-            title: d.title,
-            description: d.description,
-            transport: d.transport || '',
-            activities: Array.isArray(d.activities) ? d.activities.join(', ') : '',
-            meals: d.meals || '',
-            accommodation: d.stay || '',
-            highlightPhotos: (d.media || []).map((m) => m.url),
-          }))
-        );
-      }
-      if (packageDetail.faqs && packageDetail.faqs.length > 0) {
-        setFaqs(
-          packageDetail.faqs.map((f, i) => ({
-            id: f.id || `faq-${i}`,
-            question: f.question,
-            answer: f.answer,
-          }))
-        );
-      }
-    }
-  }, [packageDetail]);
-
-  if (!isOpen) return null;
+  const destinationId =
+    selectedDestinationId ||
+    findDefaultDestination(destinationsData, initialForm.destinationName)?.id ||
+    '';
 
   const toggleDayExpand = (dayNum: number) => {
     setExpandedDays((prev) => ({ ...prev, [dayNum]: !prev[dayNum] }));
@@ -724,11 +818,7 @@ export const TourPackageEditorModal: React.FC<TourPackageEditorModalProps> = ({
                   </label>
                   <select
                     value={destinationId}
-                    onChange={(e) => {
-                      setDestinationId(e.target.value);
-                      const found = destinationsData?.find((d) => d.id === e.target.value);
-                      if (found) setDestination(found.name);
-                    }}
+                    onChange={(e) => setSelectedDestinationId(e.target.value)}
                     className={`w-full p-2.5 text-sm rounded-[4px] border outline-none font-semibold cursor-pointer ${theme === 'dark'
                       ? 'bg-slate-800 border-slate-700 text-white'
                       : 'bg-slate-50 border-slate-200 text-slate-900'
@@ -1678,5 +1768,31 @@ export const TourPackageEditorModal: React.FC<TourPackageEditorModalProps> = ({
         </div>
       </div>
     </div>
+  );
+};
+
+export const TourPackageEditorModal: React.FC<TourPackageEditorModalProps> = ({
+  isOpen,
+  onClose,
+  tour,
+  packageId,
+  onSave,
+  initialTab = 'basic',
+}) => {
+  const effectiveId = packageId || (tour && !tour.id.startsWith('TR-') ? tour.id : null);
+  const { data: packageDetail } = useAdminPackageQuery(effectiveId);
+
+  if (!isOpen) return null;
+
+  return (
+    <TourPackageEditorForm
+      key={`${effectiveId ?? 'new'}-${packageDetail ? 'detail' : 'summary'}`}
+      onClose={onClose}
+      tour={tour}
+      packageId={effectiveId}
+      packageDetail={packageDetail}
+      onSave={onSave}
+      initialTab={initialTab}
+    />
   );
 };

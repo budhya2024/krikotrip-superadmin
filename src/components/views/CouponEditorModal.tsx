@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import { X, Tag, Percent, IndianRupee, CheckSquare, Square, Search } from 'lucide-react'
 import { toast } from 'sonner'
-import { useTheme } from '../../context/ThemeContext'
+import { useTheme } from '../../context/use-theme'
 import {
   useCreateCouponMutation,
   useUpdateCouponMutation,
@@ -17,11 +17,20 @@ interface CouponEditorModalProps {
   coupon: AdminCoupon | null
 }
 
-export const CouponEditorModal: React.FC<CouponEditorModalProps> = ({
-  isOpen,
-  onClose,
-  coupon,
-}) => {
+const toRupeesInput = (paise: number | null): string =>
+  paise !== null ? String(Math.round(paise / 100)) : ''
+
+const toOptionalNumberInput = (value: number | null): string =>
+  value !== null ? String(value) : ''
+
+const toDateTimeInput = (iso: string | null | undefined): string => (iso ? iso.slice(0, 16) : '')
+
+interface CouponEditorFormProps {
+  onClose: () => void
+  coupon: AdminCoupon | null
+}
+
+const CouponEditorForm: React.FC<CouponEditorFormProps> = ({ onClose, coupon }) => {
   const { theme } = useTheme()
   const createCouponMutation = useCreateCouponMutation()
   const updateCouponMutation = useUpdateCouponMutation()
@@ -29,62 +38,33 @@ export const CouponEditorModal: React.FC<CouponEditorModalProps> = ({
   const { data: packagesData } = useAdminPackagesQuery({ limit: 100 })
   const availablePackages = packagesData?.data ?? []
 
-  const [code, setCode] = useState('')
-  const [description, setDescription] = useState('')
-  const [discountType, setDiscountType] = useState<CouponDiscountType>('percent')
-  const [discountValue, setDiscountValue] = useState<string>('10')
-  const [maxDiscountRupees, setMaxDiscountRupees] = useState<string>('')
-  const [minOrderRupees, setMinOrderRupees] = useState<string>('')
-  const [validFrom, setValidFrom] = useState('')
-  const [validUntil, setValidUntil] = useState('')
-  const [usageLimit, setUsageLimit] = useState<string>('')
-  const [perUserLimit, setPerUserLimit] = useState<string>('')
-  const [isPublic, setIsPublic] = useState(false)
-  const [isActive, setIsActive] = useState(true)
-  const [appliesTo, setAppliesTo] = useState<CouponAppliesTo>('all')
-  const [selectedPackageIds, setSelectedPackageIds] = useState<string[]>([])
+  const [code, setCode] = useState(coupon?.code ?? '')
+  const [description, setDescription] = useState(coupon?.description ?? '')
+  const [discountType, setDiscountType] = useState<CouponDiscountType>(
+    coupon?.discountType ?? 'percent',
+  )
+  const [discountValue, setDiscountValue] = useState<string>(
+    coupon ? String(coupon.discountValue) : '10',
+  )
+  const [maxDiscountRupees, setMaxDiscountRupees] = useState<string>(
+    coupon ? toRupeesInput(coupon.maxDiscountPaise) : '',
+  )
+  const [minOrderRupees, setMinOrderRupees] = useState<string>(
+    coupon ? toRupeesInput(coupon.minOrderPaise) : '',
+  )
+  const [validFrom, setValidFrom] = useState(toDateTimeInput(coupon?.validFrom))
+  const [validUntil, setValidUntil] = useState(toDateTimeInput(coupon?.validUntil))
+  const [usageLimit, setUsageLimit] = useState<string>(
+    coupon ? toOptionalNumberInput(coupon.usageLimit) : '',
+  )
+  const [perUserLimit, setPerUserLimit] = useState<string>(
+    coupon ? toOptionalNumberInput(coupon.perUserLimit) : '',
+  )
+  const [isPublic, setIsPublic] = useState(coupon?.isPublic ?? false)
+  const [isActive, setIsActive] = useState(coupon?.isActive ?? true)
+  const [appliesTo, setAppliesTo] = useState<CouponAppliesTo>(coupon?.appliesTo ?? 'all')
+  const [selectedPackageIds, setSelectedPackageIds] = useState<string[]>(coupon?.packageIds ?? [])
   const [packageSearch, setPackageSearch] = useState('')
-
-  useEffect(() => {
-    if (coupon) {
-      setCode(coupon.code)
-      setDescription(coupon.description ?? '')
-      setDiscountType(coupon.discountType)
-      setDiscountValue(String(coupon.discountValue))
-      setMaxDiscountRupees(
-        coupon.maxDiscountPaise !== null ? String(Math.round(coupon.maxDiscountPaise / 100)) : '',
-      )
-      setMinOrderRupees(
-        coupon.minOrderPaise !== null ? String(Math.round(coupon.minOrderPaise / 100)) : '',
-      )
-      setValidFrom(coupon.validFrom ? coupon.validFrom.slice(0, 16) : '')
-      setValidUntil(coupon.validUntil ? coupon.validUntil.slice(0, 16) : '')
-      setUsageLimit(coupon.usageLimit !== null ? String(coupon.usageLimit) : '')
-      setPerUserLimit(coupon.perUserLimit !== null ? String(coupon.perUserLimit) : '')
-      setIsPublic(coupon.isPublic)
-      setIsActive(coupon.isActive)
-      setAppliesTo(coupon.appliesTo)
-      setSelectedPackageIds(coupon.packageIds ?? [])
-    } else {
-      setCode('')
-      setDescription('')
-      setDiscountType('percent')
-      setDiscountValue('10')
-      setMaxDiscountRupees('')
-      setMinOrderRupees('')
-      setValidFrom('')
-      setValidUntil('')
-      setUsageLimit('')
-      setPerUserLimit('')
-      setIsPublic(false)
-      setIsActive(true)
-      setAppliesTo('all')
-      setSelectedPackageIds([])
-    }
-    setPackageSearch('')
-  }, [coupon, isOpen])
-
-  if (!isOpen) return null
 
   const handleTogglePackage = (pkgId: string) => {
     setSelectedPackageIds((prev) =>
@@ -571,4 +551,14 @@ export const CouponEditorModal: React.FC<CouponEditorModalProps> = ({
       </div>
     </div>
   )
+}
+
+export const CouponEditorModal: React.FC<CouponEditorModalProps> = ({
+  isOpen,
+  onClose,
+  coupon,
+}) => {
+  if (!isOpen) return null
+
+  return <CouponEditorForm key={coupon?.id ?? 'new'} onClose={onClose} coupon={coupon} />
 }

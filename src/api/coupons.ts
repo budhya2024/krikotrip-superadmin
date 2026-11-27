@@ -107,17 +107,17 @@ export async function fetchAdminCoupons(
   if (filters?.page) params.page = String(filters.page)
   if (filters?.limit) params.limit = String(filters.limit)
 
-  const res = (await http.get('/api/v1/admin/coupons', { params })) as CouponListResponse
+  const res = (await http.get('/admin/coupons', { params })) as CouponListResponse
   return res
 }
 
 export async function fetchAdminCouponById(id: string): Promise<AdminCoupon> {
-  const res = (await http.get(`/api/v1/admin/coupons/${id}`)) as { data: AdminCoupon }
+  const res = (await http.get(`/admin/coupons/${id}`)) as { data: AdminCoupon }
   return res.data
 }
 
 export async function createAdminCoupon(input: CreateCouponInput): Promise<AdminCoupon> {
-  const res = (await http.post('/api/v1/admin/coupons', input)) as { data: AdminCoupon }
+  const res = (await http.post('/admin/coupons', input)) as { data: AdminCoupon }
   return res.data
 }
 
@@ -125,19 +125,19 @@ export async function updateAdminCoupon(
   id: string,
   input: UpdateCouponInput,
 ): Promise<AdminCoupon> {
-  const res = (await http.put(`/api/v1/admin/coupons/${id}`, input)) as { data: AdminCoupon }
+  const res = (await http.put(`/admin/coupons/${id}`, input)) as { data: AdminCoupon }
   return res.data
 }
 
 export async function toggleCouponActive(id: string, isActive: boolean): Promise<AdminCoupon> {
-  const res = (await http.patch(`/api/v1/admin/coupons/${id}/active`, {
+  const res = (await http.patch(`/admin/coupons/${id}/active`, {
     isActive,
   })) as { data: AdminCoupon }
   return res.data
 }
 
 export async function deleteCoupon(id: string): Promise<void> {
-  await http.delete(`/api/v1/admin/coupons/${id}`)
+  await http.delete(`/admin/coupons/${id}`)
 }
 
 export async function fetchCouponRedemptions(
@@ -145,7 +145,7 @@ export async function fetchCouponRedemptions(
   page: number = 1,
   limit: number = 20,
 ): Promise<CouponRedemptionsResponse> {
-  const res = (await http.get(`/api/v1/admin/coupons/${id}/redemptions`, {
+  const res = (await http.get(`/admin/coupons/${id}/redemptions`, {
     params: { page: String(page), limit: String(limit) },
   })) as CouponRedemptionsResponse
   return res

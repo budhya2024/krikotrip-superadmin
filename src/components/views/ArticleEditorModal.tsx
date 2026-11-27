@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   X,
   Check,
@@ -25,10 +25,14 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import type { BlogPost } from '../../types';
-import { useTheme } from '../../context/ThemeContext';
-import { SUPPORTED_DESTINATIONS, getDestinationBadgeStyle } from './VendorPortalView';
+import { useTheme } from '../../context/use-theme';
+import { getDestinationBadgeStyle } from '../../lib/destinations';
 import { ImageUploadField } from '../common/ImageUploadField';
-import { useAdminBlogCategoriesQuery, useAdminBlogDetailQuery } from '../../api/blogs';
+import {
+  useAdminBlogCategoriesQuery,
+  useAdminBlogDetailQuery,
+  type AdminBlogDetail,
+} from '../../api/blogs';
 import { useDestinationsQuery } from '../../api/destinations';
 
 export interface SavedArticlePayload extends BlogPost {
@@ -45,132 +49,164 @@ interface ArticleEditorModalProps {
   onSave: (article: SavedArticlePayload) => void;
 }
 
-export const ArticleEditorModal: React.FC<ArticleEditorModalProps> = ({
-  isOpen,
-  onClose,
+const DEFAULT_AUTHOR_AVATAR =
+  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80';
+const DEFAULT_COVER_IMAGE =
+  'https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=800&q=80';
+const NEW_ARTICLE_CONTENT =
+  '## Introduction to the Journey\n\nKashmir, rightfully crowned Paradise on Earth, welcomes travelers with emerald valleys, snow-dusted Himalayan peaks, and serene mirror-calm waters.\n\n### Key Highlights\n- Traditional Shikara ride at sunrise on Dal Lake\n- Gondola cable car ride in Gulmarg reaching 14,000 feet\n- Walk through Shalimar & Nishat Mughal Gardens\n- Savoring hot Kashmiri Kahwa with crushed almonds\n\n### Essential Travel Tips\n1. Pre-book your tourist vehicles and houseboats in advance.\n2. Keep government photo IDs handy for inner-line check posts.\n3. Pack warm woolen layers, even in early spring.\n\n> "He who has not seen Kashmir has lived in vain." — Ancient Persian proverb\n\nBook your guided packages on [KrikoTrip Tour Packages](https://krikotrip.com/tours) for the safest Himalayan experience.';
+
+const generateSlug = (text: string): string =>
+  text
+    .toLowerCase()
+    .trim()
+    .replace(/[^\w\s-]/g, '')
+    .replace(/[\s_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+interface ArticleFormState {
+  title: string;
+  slug: string;
+  author: string;
+  authorAvatar: string;
+  authorAvatarMediaId: string | null;
+  category: string;
+  categoryId: string;
+  destination: string;
+  destinationId: string | null;
+  status: BlogPost['status'];
+  readTime: string;
+  coverImage: string;
+  coverMediaId: string;
+  coverImageAlt: string;
+  excerpt: string;
+  content: string;
+  tags: string[];
+  seoTitle: string;
+  metaDescription: string;
+  canonicalUrl: string;
+  focusKeywords: string[];
+}
+
+const NEW_ARTICLE_FORM: ArticleFormState = {
+  title: '',
+  slug: '',
+  author: 'KrikoTrip Super Admin',
+  authorAvatar: DEFAULT_AUTHOR_AVATAR,
+  authorAvatarMediaId: null,
+  category: 'Travel Guide',
+  categoryId: '',
+  destination: 'Kashmir',
+  destinationId: null,
+  status: 'Published',
+  readTime: '5 min read',
+  coverImage: DEFAULT_COVER_IMAGE,
+  coverMediaId: '',
+  coverImageAlt: 'Scenic travel destination view',
+  excerpt: '',
+  content: NEW_ARTICLE_CONTENT,
+  tags: ['#Kashmir', '#TravelGuide', '#Honeymoon', '#HimalayanTrek'],
+  seoTitle: '',
+  metaDescription: '',
+  canonicalUrl: '',
+  focusKeywords: ['travel guide', 'tour packages', 'kashmir trip'],
+};
+
+const buildArticleForm = (article: BlogPost): ArticleFormState => ({
+  title: article.title || '',
+  slug: article.slug || generateSlug(article.title || ''),
+  author: article.author || 'Admin',
+  authorAvatar: article.authorAvatar || DEFAULT_AUTHOR_AVATAR,
+  authorAvatarMediaId: null,
+  category: article.category || 'Travel Guide',
+  categoryId: '',
+  destination: article.destination || 'Kashmir',
+  destinationId: null,
+  status: article.status || 'Published',
+  readTime: article.readTime || '5 min read',
+  coverImage: article.coverImage || DEFAULT_COVER_IMAGE,
+  coverMediaId: '',
+  coverImageAlt: article.coverImageAlt || '',
+  excerpt: article.excerpt || '',
+  content: article.content || '',
+  tags: article.tags || ['#Travel', '#Holiday'],
+  seoTitle: article.seoTitle || article.title || '',
+  metaDescription: article.metaDescription || article.excerpt || '',
+  canonicalUrl: article.canonicalUrl || `https://krikotrip.com/blog/${article.slug || ''}`,
+  focusKeywords: article.focusKeywords || ['travel guide', 'krikotrip holiday'],
+});
+
+const applyArticleDetail = (form: ArticleFormState, detail: AdminBlogDetail): ArticleFormState => ({
+  ...form,
+  content: detail.contentMarkdown || form.content,
+  coverMediaId: detail.coverMediaId || form.coverMediaId,
+  authorAvatarMediaId: detail.authorAvatarMediaId || form.authorAvatarMediaId,
+  category: detail.category?.id ? detail.category.name : form.category,
+  categoryId: detail.category?.id || form.categoryId,
+  destination: detail.destination?.id ? detail.destination.name : form.destination,
+  destinationId: detail.destination?.id || form.destinationId,
+});
+
+const buildInitialForm = (
+  article: BlogPost | null,
+  detail: AdminBlogDetail | undefined,
+): ArticleFormState => {
+  if (!article) return NEW_ARTICLE_FORM;
+  const form = buildArticleForm(article);
+  return detail ? applyArticleDetail(form, detail) : form;
+};
+
+interface ArticleEditorFormProps {
+  article: BlogPost | null;
+  detail: AdminBlogDetail | undefined;
+  onClose: () => void;
+  onSave: (article: SavedArticlePayload) => void;
+}
+
+const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
   article,
+  detail,
+  onClose,
   onSave,
 }) => {
   const { theme } = useTheme();
 
-  const { data: detailData } = useAdminBlogDetailQuery(article?.id);
   const { data: adminCategories } = useAdminBlogCategoriesQuery();
   const { data: destinationsData } = useDestinationsQuery();
+
+  const [initialForm] = useState(() => buildInitialForm(article, detail));
 
   const [activeTab, setActiveTab] = useState<'content' | 'seo' | 'preview'>('content');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const [title, setTitle] = useState('');
-  const [slug, setSlug] = useState('');
-  const [author, setAuthor] = useState('Admin');
-  const [authorAvatar, setAuthorAvatar] = useState(
-    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80'
-  );
-  const [authorAvatarMediaId, setAuthorAvatarMediaId] = useState<string | null>(null);
-  const [category, setCategory] = useState('Travel Guide');
-  const [categoryId, setCategoryId] = useState('');
-  const [destination, setDestination] = useState<string>('Kashmir');
-  const [destinationId, setDestinationId] = useState<string | null>(null);
-  const [status, setStatus] = useState<BlogPost['status']>('Published');
-  const [readTime, setReadTime] = useState('5 min read');
-  const [coverImage, setCoverImage] = useState(
-    'https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=800&q=80'
-  );
-  const [coverMediaId, setCoverMediaId] = useState<string>('');
-  const [coverImageAlt, setCoverImageAlt] = useState('');
-  const [excerpt, setExcerpt] = useState('');
-  const [content, setContent] = useState('');
+  const [title, setTitle] = useState(initialForm.title);
+  const [slug, setSlug] = useState(initialForm.slug);
+  const [author, setAuthor] = useState(initialForm.author);
+  const { authorAvatar, authorAvatarMediaId } = initialForm;
+  const [category, setCategory] = useState(initialForm.category);
+  const [categoryId, setCategoryId] = useState(initialForm.categoryId);
+  const [destination, setDestination] = useState<string>(initialForm.destination);
+  const [destinationId, setDestinationId] = useState<string | null>(initialForm.destinationId);
+  const [status, setStatus] = useState<BlogPost['status']>(initialForm.status);
+  const [readTime, setReadTime] = useState(initialForm.readTime);
+  const [coverImage, setCoverImage] = useState(initialForm.coverImage);
+  const [coverMediaId, setCoverMediaId] = useState<string>(initialForm.coverMediaId);
+  const [coverImageAlt, setCoverImageAlt] = useState(initialForm.coverImageAlt);
+  const [excerpt, setExcerpt] = useState(initialForm.excerpt);
+  const [content, setContent] = useState(initialForm.content);
 
-  const [tags, setTags] = useState<string[]>([]);
+  const [tags, setTags] = useState<string[]>(initialForm.tags);
   const [tagInput, setTagInput] = useState('');
 
-  const [seoTitle, setSeoTitle] = useState('');
-  const [metaDescription, setMetaDescription] = useState('');
-  const [canonicalUrl, setCanonicalUrl] = useState('');
-  const [focusKeywords, setFocusKeywords] = useState<string[]>([]);
+  const [seoTitle, setSeoTitle] = useState(initialForm.seoTitle);
+  const [metaDescription, setMetaDescription] = useState(initialForm.metaDescription);
+  const [canonicalUrl, setCanonicalUrl] = useState(initialForm.canonicalUrl);
+  const [focusKeywords, setFocusKeywords] = useState<string[]>(initialForm.focusKeywords);
   const [keywordInput, setKeywordInput] = useState('');
 
   const [isLinkModalOpen, setIsLinkModalOpen] = useState(false);
   const [linkText, setLinkText] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
-
-  useEffect(() => {
-    if (detailData) {
-      if (detailData.contentMarkdown) setContent(detailData.contentMarkdown);
-      if (detailData.coverMediaId) setCoverMediaId(detailData.coverMediaId);
-      if (detailData.authorAvatarMediaId) setAuthorAvatarMediaId(detailData.authorAvatarMediaId);
-      if (detailData.category?.id) {
-        setCategoryId(detailData.category.id);
-        setCategory(detailData.category.name);
-      }
-      if (detailData.destination?.id) {
-        setDestinationId(detailData.destination.id);
-        setDestination(detailData.destination.name);
-      }
-    }
-  }, [detailData]);
-
-  useEffect(() => {
-    if (article) {
-      setTitle(article.title || '');
-      setSlug(article.slug || generateSlug(article.title || ''));
-      setAuthor(article.author || 'Admin');
-      setAuthorAvatar(
-        article.authorAvatar ||
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80'
-      );
-      setCategory(article.category || 'Travel Guide');
-      setDestination(article.destination || 'Kashmir');
-      setStatus(article.status || 'Published');
-      setReadTime(article.readTime || '5 min read');
-      setCoverImage(
-        article.coverImage ||
-        'https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=800&q=80'
-      );
-      setCoverImageAlt(article.coverImageAlt || '');
-      setExcerpt(article.excerpt || '');
-      setContent(article.content || '');
-      setTags(article.tags || ['#Travel', '#Holiday']);
-      setSeoTitle(article.seoTitle || article.title || '');
-      setMetaDescription(article.metaDescription || article.excerpt || '');
-      setCanonicalUrl(article.canonicalUrl || `https://krikotrip.com/blog/${article.slug || ''}`);
-      setFocusKeywords(article.focusKeywords || ['travel guide', 'krikotrip holiday']);
-    } else {
-      setTitle('');
-      setSlug('');
-      setAuthor('KrikoTrip Super Admin');
-      setAuthorAvatar(
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80'
-      );
-      setCategory('Travel Guide');
-      setDestination('Kashmir');
-      setStatus('Published');
-      setReadTime('5 min read');
-      setCoverImage(
-        'https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=800&q=80'
-      );
-      setCoverImageAlt('Scenic travel destination view');
-      setExcerpt('');
-      setContent(
-        '## Introduction to the Journey\n\nKashmir, rightfully crowned Paradise on Earth, welcomes travelers with emerald valleys, snow-dusted Himalayan peaks, and serene mirror-calm waters.\n\n### Key Highlights\n- Traditional Shikara ride at sunrise on Dal Lake\n- Gondola cable car ride in Gulmarg reaching 14,000 feet\n- Walk through Shalimar & Nishat Mughal Gardens\n- Savoring hot Kashmiri Kahwa with crushed almonds\n\n### Essential Travel Tips\n1. Pre-book your tourist vehicles and houseboats in advance.\n2. Keep government photo IDs handy for inner-line check posts.\n3. Pack warm woolen layers, even in early spring.\n\n> "He who has not seen Kashmir has lived in vain." — Ancient Persian proverb\n\nBook your guided packages on [KrikoTrip Tour Packages](https://krikotrip.com/tours) for the safest Himalayan experience.'
-      );
-      setTags(['#Kashmir', '#TravelGuide', '#Honeymoon', '#HimalayanTrek']);
-      setSeoTitle('');
-      setMetaDescription('');
-      setCanonicalUrl('');
-      setFocusKeywords(['travel guide', 'tour packages', 'kashmir trip']);
-    }
-    setActiveTab('content');
-  }, [article, isOpen]);
-
-  function generateSlug(text: string): string {
-    return text
-      .toLowerCase()
-      .trim()
-      .replace(/[^\w\s-]/g, '')
-      .replace(/[\s_-]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-  }
 
   const handleTitleChange = (val: string) => {
     setTitle(val);
@@ -222,8 +258,8 @@ export const ArticleEditorModal: React.FC<ArticleEditorModalProps> = ({
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
     const selectedText = content.substring(start, end);
-    let replacement = '';
-    let cursorOffset = 0;
+    let replacement: string;
+    let cursorOffset: number;
 
     switch (formatType) {
       case 'bold':
@@ -270,12 +306,13 @@ export const ArticleEditorModal: React.FC<ArticleEditorModalProps> = ({
         }
         cursorOffset = replacement.length;
         break;
-      case 'link':
+      case 'link': {
         const display = customText || selectedText || 'Click here';
         const url = customUrl || 'https://krikotrip.com';
         replacement = `[${display}](${url})`;
         cursorOffset = replacement.length;
         break;
+      }
       case 'quote':
         replacement = `\n> ${selectedText || 'Write a memorable travel quote or insider recommendation here...'}\n`;
         cursorOffset = replacement.length;
@@ -405,8 +442,8 @@ export const ArticleEditorModal: React.FC<ArticleEditorModalProps> = ({
       metaDescription: metaDescription.trim() || excerpt || title,
       canonicalUrl: canonicalUrl.trim() || `https://krikotrip.com/blog/${finalSlug}`,
       focusKeywords: focusKeywords.length > 0 ? focusKeywords : ['travel guide'],
-      coverMediaId: coverMediaId || detailData?.coverMediaId || undefined,
-      authorAvatarMediaId: authorAvatarMediaId || detailData?.authorAvatarMediaId || null,
+      coverMediaId: coverMediaId || detail?.coverMediaId || undefined,
+      authorAvatarMediaId,
       categoryId: finalCategoryId,
       destinationId: finalDestinationId,
     };
@@ -598,8 +635,6 @@ export const ArticleEditorModal: React.FC<ArticleEditorModalProps> = ({
     flushList('final');
     return elements;
   };
-
-  if (!isOpen) return null;
 
   const wordCount = content.split(/\s+/).filter(Boolean).length;
   const charCount = content.length;
@@ -1074,17 +1109,11 @@ export const ArticleEditorModal: React.FC<ArticleEditorModalProps> = ({
                         : 'bg-white border-slate-200 text-slate-900'
                         }`}
                     >
-                      {destinationsData && destinationsData.length > 0
-                        ? destinationsData.map((d) => (
-                            <option key={d.id} value={d.name}>
-                              {d.name} Territory
-                            </option>
-                          ))
-                        : SUPPORTED_DESTINATIONS.map((d) => (
-                            <option key={d} value={d}>
-                              {d} Territory
-                            </option>
-                          ))}
+                      {(destinationsData ?? []).map((d) => (
+                        <option key={d.id} value={d.name}>
+                          {d.name} Territory
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -1519,5 +1548,26 @@ export const ArticleEditorModal: React.FC<ArticleEditorModalProps> = ({
         </div>
       )}
     </div>
+  );
+};
+
+export const ArticleEditorModal: React.FC<ArticleEditorModalProps> = ({
+  isOpen,
+  onClose,
+  article,
+  onSave,
+}) => {
+  const { data: detail } = useAdminBlogDetailQuery(article?.id);
+
+  if (!isOpen) return null;
+
+  return (
+    <ArticleEditorForm
+      key={`${article?.id ?? 'new'}-${detail ? 'detail' : 'summary'}`}
+      article={article}
+      detail={detail}
+      onClose={onClose}
+      onSave={onSave}
+    />
   );
 };

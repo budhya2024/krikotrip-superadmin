@@ -80,12 +80,12 @@ export async function fetchAdminCustomers(
   if (params?.limit) query.set('limit', String(params.limit))
 
   const qs = query.toString()
-  const url = qs ? `/api/v1/admin/customers?${qs}` : '/api/v1/admin/customers'
+  const url = qs ? `/admin/customers?${qs}` : '/admin/customers'
   return (await http.get(url)) as CustomersListEnvelope
 }
 
 export async function fetchAdminCustomerById(userId: string): Promise<AdminCustomerDetail> {
-  const res = (await http.get(`/api/v1/admin/customers/${userId}`)) as CustomerDetailEnvelope
+  const res = (await http.get(`/admin/customers/${userId}`)) as CustomerDetailEnvelope
   return res.data
 }
 
@@ -94,7 +94,7 @@ export async function adjustCustomerLoyalty(
   input: { points: number; note: string },
 ): Promise<AdminCustomerDetail> {
   const res = (await http.post(
-    `/api/v1/admin/customers/${userId}/loyalty-adjustments`,
+    `/admin/customers/${userId}/loyalty-adjustments`,
     input,
   )) as CustomerDetailEnvelope
   return res.data

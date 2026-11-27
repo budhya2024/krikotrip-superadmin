@@ -44,21 +44,21 @@ export interface UpdateVideoInput {
 }
 
 export async function fetchAdminVideos(): Promise<AdminVideo[]> {
-  const res = (await http.get('/api/v1/admin/videos')) as {
+  const res = (await http.get('/admin/videos')) as {
     data: AdminVideo[]
   }
   return res.data
 }
 
 export async function fetchVideoById(id: string): Promise<AdminVideo> {
-  const res = (await http.get(`/api/v1/admin/videos/${id}`)) as {
+  const res = (await http.get(`/admin/videos/${id}`)) as {
     data: AdminVideo
   }
   return res.data
 }
 
 export async function createVideo(input: CreateVideoInput): Promise<AdminVideo> {
-  const res = (await http.post('/api/v1/admin/videos', input)) as {
+  const res = (await http.post('/admin/videos', input)) as {
     data: AdminVideo
   }
   return res.data
@@ -68,7 +68,7 @@ export async function updateVideo(
   id: string,
   input: UpdateVideoInput,
 ): Promise<AdminVideo> {
-  const res = (await http.put(`/api/v1/admin/videos/${id}`, input)) as {
+  const res = (await http.put(`/admin/videos/${id}`, input)) as {
     data: AdminVideo
   }
   return res.data
@@ -78,20 +78,20 @@ export async function toggleVideoActive(
   id: string,
   isActive: boolean,
 ): Promise<AdminVideo> {
-  const res = (await http.patch(`/api/v1/admin/videos/${id}/status`, {
+  const res = (await http.patch(`/admin/videos/${id}/status`, {
     isActive,
   })) as { data: AdminVideo }
   return res.data
 }
 
 export async function deleteVideo(id: string): Promise<void> {
-  await http.delete(`/api/v1/admin/videos/${id}`)
+  await http.delete(`/admin/videos/${id}`)
 }
 
 export async function reorderVideos(
   items: { id: string; displayOrder: number }[],
 ): Promise<void> {
-  await http.put('/api/v1/admin/videos/reorder', { items })
+  await http.put('/admin/videos/reorder', { items })
 }
 
 export function useVideosQuery() {

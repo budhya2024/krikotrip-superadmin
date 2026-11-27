@@ -8,7 +8,7 @@ interface ExtendedAxiosRequestConfig extends InternalAxiosRequestConfig {
 }
 
 export const http = axios.create({
-  baseURL: env.VITE_API_URL,
+  baseURL: `${env.VITE_API_URL}/api/v1`,
   headers: {
     'Content-Type': 'application/json',
   },

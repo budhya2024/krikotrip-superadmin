@@ -40,21 +40,21 @@ export interface UpdateOfferInput {
 }
 
 export async function fetchAdminOffers(): Promise<AdminOffer[]> {
-  const res = (await http.get('/api/v1/admin/offers')) as {
+  const res = (await http.get('/admin/offers')) as {
     data: AdminOffer[]
   }
   return res.data
 }
 
 export async function fetchOfferById(id: string): Promise<AdminOffer> {
-  const res = (await http.get(`/api/v1/admin/offers/${id}`)) as {
+  const res = (await http.get(`/admin/offers/${id}`)) as {
     data: AdminOffer
   }
   return res.data
 }
 
 export async function createOffer(input: CreateOfferInput): Promise<AdminOffer> {
-  const res = (await http.post('/api/v1/admin/offers', input)) as {
+  const res = (await http.post('/admin/offers', input)) as {
     data: AdminOffer
   }
   return res.data
@@ -64,7 +64,7 @@ export async function updateOffer(
   id: string,
   input: UpdateOfferInput,
 ): Promise<AdminOffer> {
-  const res = (await http.put(`/api/v1/admin/offers/${id}`, input)) as {
+  const res = (await http.put(`/admin/offers/${id}`, input)) as {
     data: AdminOffer
   }
   return res.data
@@ -74,20 +74,20 @@ export async function toggleOfferActive(
   id: string,
   isActive: boolean,
 ): Promise<AdminOffer> {
-  const res = (await http.patch(`/api/v1/admin/offers/${id}/status`, {
+  const res = (await http.patch(`/admin/offers/${id}/status`, {
     isActive,
   })) as { data: AdminOffer }
   return res.data
 }
 
 export async function deleteOffer(id: string): Promise<void> {
-  await http.delete(`/api/v1/admin/offers/${id}`)
+  await http.delete(`/admin/offers/${id}`)
 }
 
 export async function reorderOffers(
   items: { id: string; displayOrder: number }[],
 ): Promise<void> {
-  await http.put('/api/v1/admin/offers/reorder', { items })
+  await http.put('/admin/offers/reorder', { items })
 }
 
 export function useOffersQuery() {

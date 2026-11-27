@@ -1,6 +1,6 @@
 import React from 'react';
 import { AlertTriangle, Trash2, X } from 'lucide-react';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/use-theme';
 
 export interface DeleteConfirmModalProps {
   isOpen: boolean;
@@ -8,7 +8,7 @@ export interface DeleteConfirmModalProps {
   onConfirm: () => void;
   title?: string;
   itemName?: string;
-  itemType?: string; // e.g. "Tour Package", "Article", "Booking Enquiry", "Review"
+  itemType?: string;
   warningMessage?: string;
 }
 
@@ -38,7 +38,6 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
             : 'bg-white border-slate-200 text-slate-900'
           }`}
       >
-        {/* Header with Warning Icon & Close */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-[4px] bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
@@ -62,7 +61,6 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
           </button>
         </div>
 
-        {/* Modal Description */}
         <div className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
           {itemName ? (
             <p>
@@ -82,7 +80,6 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
           </p>
         </div>
 
-        {/* Action Buttons */}
         <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
           <button
             type="button"

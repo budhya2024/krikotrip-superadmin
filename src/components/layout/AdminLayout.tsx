@@ -12,9 +12,10 @@ import { ReviewsManagementView } from '../views/ReviewsManagementView';
 import { BlogView } from '../views/BlogView';
 import { GalleryView } from '../views/GalleryView';
 import { ContactView } from '../views/ContactView';
+import { NewsletterView } from '../views/NewsletterView';
 import { ChatbotView } from '../views/ChatbotView';
 import { SettingsView } from '../views/SettingsView';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/use-theme';
 import { OfflineBanner } from '../common/OfflineBanner';
 import { ViewErrorBoundary } from '../common/RouteErrorBoundary';
 
@@ -28,6 +29,7 @@ const validNavigationKeys: readonly NavigationKey[] = [
   'blog',
   'gallery',
   'contact',
+  'newsletter',
   'chatbot',
   'settings',
 ];
@@ -87,6 +89,8 @@ export const AdminLayout: React.FC = () => {
         return <GalleryView />;
       case 'contact':
         return <ContactView />;
+      case 'newsletter':
+        return <NewsletterView />;
       case 'chatbot':
         return <ChatbotView />;
       case 'settings':

@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { X, Ticket, ChevronLeft, ChevronRight, CheckCircle2, Clock, Ban } from 'lucide-react'
-import { useTheme } from '../../context/ThemeContext'
+import { useTheme } from '../../context/use-theme'
 import {
   useCouponRedemptionsQuery,
   type AdminCoupon,

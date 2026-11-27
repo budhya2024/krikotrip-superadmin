@@ -31,7 +31,7 @@ import {
   Star,
 } from 'lucide-react';
 import type { Vendor } from '../../types';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/use-theme';
 import { DropdownFilter } from '../common/DropdownFilter';
 import { DeleteConfirmModal } from '../common/DeleteConfirmModal';
 import { calculateAdminQuote } from '../../lib/pricing';
@@ -171,6 +171,7 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
     q: debouncedSearch || undefined,
     status: statusFilter !== 'all' ? statusFilter : undefined,
     source: sourceFilter !== 'all' ? sourceFilter : undefined,
+    destinationId: destinationFilter !== 'All' ? destinationFilter : undefined,
     page,
     limit,
   });
@@ -220,26 +221,24 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
   const updatePaymentMutation = useUpdateEnquiryPaymentMutation();
   const deleteMutation = useDeleteEnquiryMutation();
 
-  useEffect(() => {
-    if (selectedEnquiryDetail) {
-      setTripForm({
-        hotelCategory: selectedEnquiryDetail.hotelCategory || '',
-        mealPlan: selectedEnquiryDetail.mealPlan || '',
-        pickupPoint: selectedEnquiryDetail.pickupPoint || '',
-        travelDate: selectedEnquiryDetail.travelDate || '',
-        travellers: selectedEnquiryDetail.travellers || 1,
-        assignedVendorId: selectedEnquiryDetail.assignedVendorId || '',
-      });
-
-      setPaymentForm({
-        paymentStatus: selectedEnquiryDetail.paymentStatus,
-        amountPaid: (selectedEnquiryDetail.amountPaidPaise || 0) / 100,
-        paymentMode: selectedEnquiryDetail.paymentMode || '',
-      });
-
-      setAdminNotesText(selectedEnquiryDetail.adminNotes || '');
-    }
-  }, [selectedEnquiryDetail]);
+  const [syncedEnquiryDetail, setSyncedEnquiryDetail] = useState<AdminEnquiryDetail | undefined>();
+  if (selectedEnquiryDetail && selectedEnquiryDetail !== syncedEnquiryDetail) {
+    setSyncedEnquiryDetail(selectedEnquiryDetail);
+    setTripForm({
+      hotelCategory: selectedEnquiryDetail.hotelCategory || '',
+      mealPlan: selectedEnquiryDetail.mealPlan || '',
+      pickupPoint: selectedEnquiryDetail.pickupPoint || '',
+      travelDate: selectedEnquiryDetail.travelDate || '',
+      travellers: selectedEnquiryDetail.travellers || 1,
+      assignedVendorId: selectedEnquiryDetail.assignedVendorId || '',
+    });
+    setPaymentForm({
+      paymentStatus: selectedEnquiryDetail.paymentStatus,
+      amountPaid: (selectedEnquiryDetail.amountPaidPaise || 0) / 100,
+      paymentMode: selectedEnquiryDetail.paymentMode || '',
+    });
+    setAdminNotesText(selectedEnquiryDetail.adminNotes || '');
+  }
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -481,22 +480,16 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
     }
   };
 
-  const filteredEnquiries = destinationFilter === 'All'
-    ? enquiriesList
-    : enquiriesList.filter((e) => e.destinationName === destinationFilter);
-
   const destinationOptions = [
     {
       value: 'All',
       label: 'All Destinations',
       icon: <Compass className="w-4 h-4 text-blue-600 dark:text-blue-400" />,
-      badge: enquiriesList.length,
     },
     ...destinationsList.map((dest) => ({
-      value: dest.name,
+      value: dest.id,
       label: dest.name,
       icon: <MapPin className="w-4 h-4 text-blue-500" />,
-      badge: enquiriesList.filter((e) => e.destinationName === dest.name).length,
     })),
   ];
 
@@ -690,7 +683,10 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
             <DropdownFilter
               label="Destination"
               value={destinationFilter}
-              onChange={setDestinationFilter}
+              onChange={(value) => {
+                setDestinationFilter(value);
+                setPage(1);
+              }}
               options={destinationOptions}
               icon={<MapPin className="w-4 h-4 text-blue-600 dark:text-blue-400" />}
             />
@@ -769,7 +765,7 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
               Enquiries &amp; Bookings Registry
             </span>
             <span className="text-xs text-slate-400 font-medium">
-              • Showing {filteredEnquiries.length} of {meta.total} records
+              • Showing {enquiriesList.length} of {meta.total} records
             </span>
           </div>
 
@@ -816,7 +812,7 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
                 Retry
               </button>
             </div>
-          ) : filteredEnquiries.length === 0 ? (
+          ) : enquiriesList.length === 0 ? (
             <div className="p-12 text-center space-y-2">
               <Compass className="w-8 h-8 text-slate-400 mx-auto" />
               <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">No Enquiries Found</h4>
@@ -847,7 +843,7 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 font-medium">
-                {filteredEnquiries.map((enq, index) => {
+                {enquiriesList.map((enq, index) => {
                   const sourceBadge = getSourceBadge(enq.source);
                   const statusBadge = getStatusBadge(enq.status);
                   const displayAmountPaise = enq.finalPricePaise ?? enq.estimatePaise ?? 0;

@@ -12,7 +12,7 @@ import {
   ChevronRight,
   TrendingUp,
 } from 'lucide-react';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/use-theme';
 
 interface ChatMessage {
   id: string;
@@ -30,6 +30,14 @@ const initialMessages: ChatMessage[] = [
   },
 ];
 
+const BOT_TONE_OPTIONS = [
+  { value: 'Enthusiastic', label: 'Enthusiastic & Welcoming' },
+  { value: 'Professional', label: 'Professional & Precise' },
+  { value: 'Luxury Specialist', label: 'Luxury Travel Concierge' },
+] as const;
+
+type BotTone = (typeof BOT_TONE_OPTIONS)[number]['value'];
+
 export const ChatbotView: React.FC = () => {
   const { theme } = useTheme();
   const [activeTab, setActiveTab] = useState<'simulator' | 'settings' | 'logs'>('simulator');
@@ -39,7 +47,7 @@ export const ChatbotView: React.FC = () => {
   const [welcomeMessage, setWelcomeMessage] = useState(
     'Hello! 👋 I am KrikoTrip AI Assistant. How can I assist your travel plans today? Ask me about our Kashmir, Andaman, Kerala, or Sundarban tour packages!'
   );
-  const [botTone, setBotTone] = useState<'Enthusiastic' | 'Professional' | 'Luxury Specialist'>('Enthusiastic');
+  const [botTone, setBotTone] = useState<BotTone>('Enthusiastic');
   const [autoLeadCapture, setAutoLeadCapture] = useState(true);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
@@ -451,13 +459,20 @@ export const ChatbotView: React.FC = () => {
                 </label>
                 <select
                   value={botTone}
-                  onChange={(e) => setBotTone(e.target.value as any)}
+                  onChange={(e) => {
+                    const selected = BOT_TONE_OPTIONS.find(
+                      (option) => option.value === e.target.value,
+                    );
+                    if (selected) setBotTone(selected.value);
+                  }}
                   className={`w-full p-2.5 text-sm rounded-[4px] border outline-none font-semibold ${theme === 'dark' ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
                     }`}
                 >
-                  <option value="Enthusiastic">Enthusiastic & Welcoming</option>
-                  <option value="Professional">Professional & Precise</option>
-                  <option value="Luxury Specialist">Luxury Travel Concierge</option>
+                  {BOT_TONE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
                 </select>
               </div>
 

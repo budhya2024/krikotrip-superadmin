@@ -13,7 +13,7 @@ import {
   Settings as SettingsIcon,
 } from 'lucide-react';
 import type { NavigationKey } from '../../types';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/use-theme';
 import { useAuth } from '../../auth/use-auth';
 import {
   useAdminNotificationsQuery,
@@ -40,6 +40,7 @@ const tabTitles: Record<NavigationKey, string> = {
   blog: 'Blog & Articles',
   gallery: 'Photo & Media Gallery',
   contact: 'Contact & Messages',
+  newsletter: 'Newsletter Subscribers',
   chatbot: 'AI Travel Chatbot Management',
   settings: 'Settings & Admin Profile',
 };
@@ -54,6 +55,7 @@ const mobileTabTitles: Record<NavigationKey, string> = {
   blog: 'Blog',
   gallery: 'Gallery',
   contact: 'Messages',
+  newsletter: 'Newsletter',
   chatbot: 'Chatbot',
   settings: 'Settings',
 };

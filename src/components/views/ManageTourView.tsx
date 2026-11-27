@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   Plus,
   Search,
@@ -18,7 +18,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/use-theme';
 import { DropdownFilter } from '../common/DropdownFilter';
 import { DeleteConfirmModal } from '../common/DeleteConfirmModal';
 import { TourPackageEditorModal } from './TourPackageEditorModal';
@@ -69,7 +69,7 @@ export const ManageTourView: React.FC<ManageTourViewProps> = ({
   const [editorInitialTab, setEditorInitialTab] = useState<
     'basic' | 'about' | 'itinerary' | 'includes' | 'faqs'
   >('basic');
-  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [isEditorOpen, setIsEditorOpen] = useState(isAddModalOpen);
   const [deleteTargetPackage, setDeleteTargetPackage] = useState<AdminPackageItem | null>(null);
 
   const { data: destinationsData } = useDestinationsQuery();
@@ -91,14 +91,12 @@ export const ManageTourView: React.FC<ManageTourViewProps> = ({
   const duplicateMutation = useDuplicatePackageMutation();
 
   const packages: AdminPackageItem[] = packagesResponse?.data || [];
-
-  useEffect(() => {
-    if (isAddModalOpen && !isEditorOpen) {
-      setEditingPackageId(null);
-      setEditorInitialTab('basic');
-      setIsEditorOpen(true);
-    }
-  }, [isAddModalOpen, isEditorOpen]);
+  const facets = packagesResponse?.meta?.facets;
+  const statusCounts = facets?.status ?? {};
+  const destinationCounts = facets?.destination ?? {};
+  const categoryCounts = facets?.category ?? {};
+  const sumCounts = (counts: Record<string, number>) =>
+    Object.values(counts).reduce((total, count) => total + count, 0);
 
   const categories = ['All', 'Adventure', 'Luxury', 'Honeymoon', 'Cultural', 'Family'];
 
@@ -107,13 +105,13 @@ export const ManageTourView: React.FC<ManageTourViewProps> = ({
       value: 'All',
       label: 'All Destinations',
       icon: <Compass className="w-4 h-4 text-blue-600 dark:text-blue-400" />,
-      badge: packages.length,
+      badge: sumCounts(destinationCounts),
     },
     ...(destinationsData || []).map((dest) => ({
       value: dest.name,
       label: dest.name,
       icon: <MapPin className="w-4 h-4 text-blue-500" />,
-      badge: packages.filter((p) => p.destinationId === dest.id || p.destinationName === dest.name).length,
+      badge: destinationCounts[dest.id] ?? 0,
     })),
   ];
 
@@ -122,19 +120,20 @@ export const ManageTourView: React.FC<ManageTourViewProps> = ({
       value: 'All',
       label: 'All Categories',
       icon: <Filter className="w-4 h-4 text-slate-400" />,
-      badge: packages.length,
+      badge: sumCounts(categoryCounts),
     },
     ...categories.filter((c) => c !== 'All').map((cat) => ({
       value: cat,
       label: cat,
       icon: <Filter className="w-4 h-4 text-blue-500" />,
-      badge: packages.filter((p) => p.category.toLowerCase() === cat.toLowerCase()).length,
+      badge: categoryCounts[cat.toLowerCase()] ?? 0,
     })),
   ];
 
-  const publishedCount = packages.filter((p) => p.status === 'published').length;
-  const draftCount = packages.filter((p) => p.status === 'draft').length;
-  const archivedCount = packages.filter((p) => p.status === 'archived').length;
+  const allCount = statusCounts.all ?? 0;
+  const publishedCount = statusCounts.published ?? 0;
+  const draftCount = statusCounts.draft ?? 0;
+  const archivedCount = statusCounts.archived ?? 0;
 
   const handleOpenNewTour = () => {
     setEditingPackageId(null);
@@ -235,7 +234,7 @@ export const ManageTourView: React.FC<ManageTourViewProps> = ({
               }`}
             >
               {[
-                { key: 'All', label: 'All', count: packages.length },
+                { key: 'All', label: 'All', count: allCount },
                 { key: 'Published', label: 'Published', count: publishedCount },
                 { key: 'Draft', label: 'Drafts', count: draftCount },
                 { key: 'Archived', label: 'Archived', count: archivedCount },

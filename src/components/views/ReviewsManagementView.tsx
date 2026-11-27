@@ -16,8 +16,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
-import { useTheme } from '../../context/ThemeContext';
-import { SUPPORTED_DESTINATIONS } from './VendorPortalView';
+import { useTheme } from '../../context/use-theme';
 import { DropdownFilter } from '../common/DropdownFilter';
 import { DeleteConfirmModal } from '../common/DeleteConfirmModal';
 import {
@@ -31,10 +30,9 @@ import {
   type AdminReviewTripType,
 } from '../../api/reviews';
 import { useAdminPackagesQuery } from '../../api/packages';
+import { useDestinationsQuery } from '../../api/destinations';
 
-export interface ReviewsManagementViewProps {}
-
-export const ReviewsManagementView: React.FC<ReviewsManagementViewProps> = () => {
+export const ReviewsManagementView: React.FC = () => {
   const { theme } = useTheme();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -86,6 +84,8 @@ export const ReviewsManagementView: React.FC<ReviewsManagementViewProps> = () =>
   const [addVerifiedBooking, setAddVerifiedBooking] = useState(true);
   const [addError, setAddError] = useState<string | null>(null);
 
+  const { data: destinationsData } = useDestinationsQuery();
+
   const destinationOptions = [
     {
       value: 'All',
@@ -93,9 +93,9 @@ export const ReviewsManagementView: React.FC<ReviewsManagementViewProps> = () =>
       icon: <Globe className="w-4 h-4 text-blue-600 dark:text-blue-400" />,
       badge: facets.total,
     },
-    ...SUPPORTED_DESTINATIONS.map((dest) => ({
-      value: dest,
-      label: dest,
+    ...(destinationsData ?? []).map((dest) => ({
+      value: dest.id,
+      label: dest.name,
       icon: <MapPin className="w-4 h-4 text-blue-500" />,
     })),
   ];
@@ -115,52 +115,52 @@ export const ReviewsManagementView: React.FC<ReviewsManagementViewProps> = () =>
     setReplyNotice(null);
   };
 
-  const handleStatusChange = async (newStatus: AdminReviewStatus) => {
+  const handleStatusChange = (newStatus: AdminReviewStatus) => {
     if (!selectedReviewForDetails) return;
     const isApproved = newStatus === 'approved';
-    const nextShowOnPackage = isApproved ? selectedReviewForDetails.showOnPackage : false;
+    const isNewlyApproved = isApproved && selectedReviewForDetails.status !== 'approved';
+    const nextShowOnPackage = isApproved
+      ? isNewlyApproved || selectedReviewForDetails.showOnPackage
+      : false;
     const nextShowOnHome = isApproved ? selectedReviewForDetails.showOnHome : false;
 
-    try {
-      const updated = await updateStatusMutation.mutateAsync({
+    updateStatusMutation.mutate(
+      {
         id: selectedReviewForDetails.id,
         status: newStatus,
         showOnPackage: nextShowOnPackage,
         showOnHome: nextShowOnHome,
-      });
-      setSelectedReviewForDetails(updated);
-    } catch {
-    }
+      },
+      { onSuccess: setSelectedReviewForDetails },
+    );
   };
 
-  const handleToggleShowOnPackage = async () => {
+  const handleToggleShowOnPackage = () => {
     if (!selectedReviewForDetails || selectedReviewForDetails.status !== 'approved') return;
     const nextVal = !selectedReviewForDetails.showOnPackage;
-    try {
-      const updated = await updateStatusMutation.mutateAsync({
+    updateStatusMutation.mutate(
+      {
         id: selectedReviewForDetails.id,
         status: selectedReviewForDetails.status,
         showOnPackage: nextVal,
         showOnHome: selectedReviewForDetails.showOnHome,
-      });
-      setSelectedReviewForDetails(updated);
-    } catch {
-    }
+      },
+      { onSuccess: setSelectedReviewForDetails },
+    );
   };
 
-  const handleToggleShowOnHome = async () => {
+  const handleToggleShowOnHome = () => {
     if (!selectedReviewForDetails || selectedReviewForDetails.status !== 'approved') return;
     const nextVal = !selectedReviewForDetails.showOnHome;
-    try {
-      const updated = await updateStatusMutation.mutateAsync({
+    updateStatusMutation.mutate(
+      {
         id: selectedReviewForDetails.id,
         status: selectedReviewForDetails.status,
         showOnPackage: selectedReviewForDetails.showOnPackage,
         showOnHome: nextVal,
-      });
-      setSelectedReviewForDetails(updated);
-    } catch {
-    }
+      },
+      { onSuccess: setSelectedReviewForDetails },
+    );
   };
 
   const handleSaveReply = async (e: React.FormEvent) => {

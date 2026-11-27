@@ -52,28 +52,28 @@ export interface DashboardLeadRatio {
 export async function fetchDashboardSummary(
   period: DashboardPeriod = 'month',
 ): Promise<DashboardSummary> {
-  const res = await http.get<{ data: DashboardSummary }>(
+  const res = (await http.get(
     `/admin/dashboard/summary?period=${period}`,
-  )
-  return res.data.data
+  )) as { data: DashboardSummary }
+  return res.data
 }
 
 export async function fetchDashboardRevenueSeries(
   months: number = 6,
 ): Promise<DashboardRevenueSeriesPoint[]> {
-  const res = await http.get<{ data: DashboardRevenueSeriesPoint[] }>(
+  const res = (await http.get(
     `/admin/dashboard/revenue-series?months=${months}`,
-  )
-  return res.data.data
+  )) as { data: DashboardRevenueSeriesPoint[] }
+  return res.data
 }
 
 export async function fetchDashboardDestinationBookings(): Promise<
   DashboardDestinationBooking[]
 > {
-  const res = await http.get<{ data: DashboardDestinationBooking[] }>(
+  const res = (await http.get(
     '/admin/dashboard/destination-bookings',
-  )
-  return res.data.data
+  )) as { data: DashboardDestinationBooking[] }
+  return res.data
 }
 
 export async function fetchDashboardLeadRatio(
@@ -83,10 +83,10 @@ export async function fetchDashboardLeadRatio(
     destinationId && destinationId !== 'All'
       ? `?destinationId=${encodeURIComponent(destinationId)}`
       : ''
-  const res = await http.get<{ data: DashboardLeadRatio }>(
+  const res = (await http.get(
     `/admin/dashboard/lead-ratio${query}`,
-  )
-  return res.data.data
+  )) as { data: DashboardLeadRatio }
+  return res.data
 }
 
 export function useDashboardSummaryQuery(period: DashboardPeriod = 'month') {

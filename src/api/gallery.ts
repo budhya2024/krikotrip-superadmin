@@ -81,7 +81,7 @@ export interface AdminGalleryListResult {
 }
 
 export async function fetchGalleryCategories(): Promise<AdminGalleryCategory[]> {
-  const res = (await http.get('/api/v1/admin/gallery/categories')) as {
+  const res = (await http.get('/admin/gallery/categories')) as {
     data: AdminGalleryCategory[]
   }
   return res.data
@@ -90,7 +90,7 @@ export async function fetchGalleryCategories(): Promise<AdminGalleryCategory[]> 
 export async function createGalleryCategory(
   input: CreateGalleryCategoryInput,
 ): Promise<AdminGalleryCategory> {
-  const res = (await http.post('/api/v1/admin/gallery/categories', input)) as {
+  const res = (await http.post('/admin/gallery/categories', input)) as {
     data: AdminGalleryCategory
   }
   return res.data
@@ -100,20 +100,20 @@ export async function updateGalleryCategory(
   id: string,
   input: UpdateGalleryCategoryInput,
 ): Promise<AdminGalleryCategory> {
-  const res = (await http.put(`/api/v1/admin/gallery/categories/${id}`, input)) as {
+  const res = (await http.put(`/admin/gallery/categories/${id}`, input)) as {
     data: AdminGalleryCategory
   }
   return res.data
 }
 
 export async function deleteGalleryCategory(id: string): Promise<void> {
-  await http.delete(`/api/v1/admin/gallery/categories/${id}`)
+  await http.delete(`/admin/gallery/categories/${id}`)
 }
 
 export async function reorderGalleryCategories(
   items: { id: string; displayOrder: number }[],
 ): Promise<void> {
-  await http.put('/api/v1/admin/gallery/categories/reorder', { items })
+  await http.put('/admin/gallery/categories/reorder', { items })
 }
 
 export async function fetchGalleryItems(
@@ -127,13 +127,13 @@ export async function fetchGalleryItems(
   if (params?.limit) queryParams.set('limit', String(params.limit))
 
   const qs = queryParams.toString()
-  const path = qs ? `/api/v1/admin/gallery?${qs}` : '/api/v1/admin/gallery'
+  const path = qs ? `/admin/gallery?${qs}` : '/admin/gallery'
   const res = (await http.get(path)) as AdminGalleryListResult
   return res
 }
 
 export async function fetchGalleryItemById(id: string): Promise<AdminGalleryItem> {
-  const res = (await http.get(`/api/v1/admin/gallery/${id}`)) as {
+  const res = (await http.get(`/admin/gallery/${id}`)) as {
     data: AdminGalleryItem
   }
   return res.data
@@ -142,7 +142,7 @@ export async function fetchGalleryItemById(id: string): Promise<AdminGalleryItem
 export async function createGalleryItem(
   input: CreateGalleryItemInput,
 ): Promise<AdminGalleryItem> {
-  const res = (await http.post('/api/v1/admin/gallery', input)) as {
+  const res = (await http.post('/admin/gallery', input)) as {
     data: AdminGalleryItem
   }
   return res.data
@@ -152,7 +152,7 @@ export async function updateGalleryItem(
   id: string,
   input: UpdateGalleryItemInput,
 ): Promise<AdminGalleryItem> {
-  const res = (await http.put(`/api/v1/admin/gallery/${id}`, input)) as {
+  const res = (await http.put(`/admin/gallery/${id}`, input)) as {
     data: AdminGalleryItem
   }
   return res.data
@@ -162,20 +162,20 @@ export async function toggleGalleryItemStatus(
   id: string,
   isActive: boolean,
 ): Promise<AdminGalleryItem> {
-  const res = (await http.patch(`/api/v1/admin/gallery/${id}/status`, {
+  const res = (await http.patch(`/admin/gallery/${id}/status`, {
     isActive,
   })) as { data: AdminGalleryItem }
   return res.data
 }
 
 export async function deleteGalleryItem(id: string): Promise<void> {
-  await http.delete(`/api/v1/admin/gallery/${id}`)
+  await http.delete(`/admin/gallery/${id}`)
 }
 
 export async function reorderGalleryItems(
   items: { id: string; displayOrder: number }[],
 ): Promise<void> {
-  await http.put('/api/v1/admin/gallery/reorder', { items })
+  await http.put('/admin/gallery/reorder', { items })
 }
 
 export function useGalleryCategoriesQuery() {

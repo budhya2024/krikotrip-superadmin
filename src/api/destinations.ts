@@ -59,14 +59,14 @@ export async function fetchAdminDestinations(
   if (search) params.search = search
   if (isActive !== undefined) params.isActive = String(isActive)
 
-  const res = (await http.get('/api/v1/admin/destinations', { params })) as {
+  const res = (await http.get('/admin/destinations', { params })) as {
     data: AdminDestination[]
   }
   return res.data
 }
 
 export async function fetchDestinationById(id: string): Promise<AdminDestination> {
-  const res = (await http.get(`/api/v1/admin/destinations/${id}`)) as {
+  const res = (await http.get(`/admin/destinations/${id}`)) as {
     data: AdminDestination
   }
   return res.data
@@ -75,7 +75,7 @@ export async function fetchDestinationById(id: string): Promise<AdminDestination
 export async function createDestination(
   input: CreateDestinationInput,
 ): Promise<AdminDestination> {
-  const res = (await http.post('/api/v1/admin/destinations', input)) as {
+  const res = (await http.post('/admin/destinations', input)) as {
     data: AdminDestination
   }
   return res.data
@@ -85,7 +85,7 @@ export async function updateDestination(
   id: string,
   input: UpdateDestinationInput,
 ): Promise<AdminDestination> {
-  const res = (await http.put(`/api/v1/admin/destinations/${id}`, input)) as {
+  const res = (await http.put(`/admin/destinations/${id}`, input)) as {
     data: AdminDestination
   }
   return res.data
@@ -95,20 +95,20 @@ export async function toggleDestinationActive(
   id: string,
   isActive: boolean,
 ): Promise<AdminDestination> {
-  const res = (await http.patch(`/api/v1/admin/destinations/${id}/active`, {
+  const res = (await http.patch(`/admin/destinations/${id}/active`, {
     isActive,
   })) as { data: AdminDestination }
   return res.data
 }
 
 export async function deleteDestination(id: string): Promise<void> {
-  await http.delete(`/api/v1/admin/destinations/${id}`)
+  await http.delete(`/admin/destinations/${id}`)
 }
 
 export async function reorderDestinations(
   items: { id: string; displayOrder: number }[],
 ): Promise<void> {
-  await http.put('/api/v1/admin/destinations/order', { items })
+  await http.put('/admin/destinations/order', { items })
 }
 
 export function useDestinationsQuery(search?: string, isActive?: boolean) {

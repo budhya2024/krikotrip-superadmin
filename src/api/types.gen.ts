@@ -573,6 +573,7 @@ export interface paths {
                                 activitiesLabel: string | null;
                                 isFeatured: boolean;
                                 displayOrder: number;
+                                packageCount: number;
                             }[];
                         };
                     };
@@ -1117,6 +1118,7 @@ export interface paths {
                                 photoUrl: string | null;
                                 linkUrl: string;
                                 displayOrder: number;
+                                packageCount: number;
                             }[];
                         };
                     };

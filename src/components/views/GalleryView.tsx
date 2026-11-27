@@ -12,7 +12,7 @@ import {
   Loader2,
   Search,
 } from 'lucide-react'
-import { useTheme } from '../../context/ThemeContext'
+import { useTheme } from '../../context/use-theme'
 import { DeleteConfirmModal } from '../common/DeleteConfirmModal'
 import { ImageUploadField } from '../common/ImageUploadField'
 import {
@@ -29,9 +29,7 @@ import {
   type AdminGalleryItem,
 } from '../../api/gallery'
 
-export interface GalleryViewProps {}
-
-export const GalleryView: React.FC<GalleryViewProps> = () => {
+export const GalleryView: React.FC = () => {
   const { theme } = useTheme()
 
   const { data: categories = [], isLoading: isLoadingCategories } = useGalleryCategoriesQuery()

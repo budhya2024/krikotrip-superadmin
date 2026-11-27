@@ -75,14 +75,14 @@ interface AdminSettingsEnvelope {
 }
 
 export async function fetchAdminSettings(): Promise<AdminSettings> {
-  const res = (await http.get('/api/v1/admin/settings')) as AdminSettingsEnvelope
+  const res = (await http.get('/admin/settings')) as AdminSettingsEnvelope
   return res.data
 }
 
 export async function updateAdminSettings(
   input: UpdateAdminSettingsInput,
 ): Promise<AdminSettings> {
-  const res = (await http.put('/api/v1/admin/settings', input)) as AdminSettingsEnvelope
+  const res = (await http.put('/admin/settings', input)) as AdminSettingsEnvelope
   return res.data
 }
 

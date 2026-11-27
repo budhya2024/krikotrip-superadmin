@@ -20,7 +20,7 @@ import {
   useUpdateContactMessageStatusMutation,
   type ContactMessageItem,
 } from '../../api/contacts'
-import { useTheme } from '../../context/ThemeContext'
+import { useTheme } from '../../context/use-theme'
 import { DeleteConfirmModal } from '../common/DeleteConfirmModal'
 
 type StatusFilter = 'all' | 'unread' | 'read' | 'replied' | 'archived'
@@ -50,35 +50,35 @@ export const ContactView: React.FC = () => {
   const messages = messagesResponse?.data ?? []
   const unreadCount = messagesResponse?.meta?.unreadCount ?? 0
 
-  useEffect(() => {
-    if (messages.length > 0 && (!selectedId || !messages.some((m) => m.id === selectedId))) {
-      setSelectedId(messages[0].id)
-    } else if (messages.length === 0) {
-      setSelectedId(null)
-    }
-  }, [messages, selectedId])
+  const activeMessageId =
+    selectedId && messages.some((m) => m.id === selectedId)
+      ? selectedId
+      : (messages[0]?.id ?? null)
 
   const { data: selectedMessage, isLoading: isDetailLoading } =
-    useContactMessageDetailQuery(selectedId)
+    useContactMessageDetailQuery(activeMessageId)
 
   const updateStatusMutation = useUpdateContactMessageStatusMutation()
   const sendReplyMutation = useSendContactReplyMutation()
   const deleteMutation = useDeleteContactMessageMutation()
 
-  const handleSendReply = async (e: React.FormEvent) => {
+  const handleSendReply = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!replyText.trim() || !selectedId) return
+    if (!replyText.trim() || !activeMessageId) return
 
-    try {
-      await sendReplyMutation.mutateAsync({
-        id: selectedId,
+    sendReplyMutation.mutate(
+      {
+        id: activeMessageId,
         body: replyText.trim(),
-      })
-      setReplySentSuccess(true)
-      setReplyText('')
-      setTimeout(() => setReplySentSuccess(false), 4000)
-    } catch {
-    }
+      },
+      {
+        onSuccess: () => {
+          setReplySentSuccess(true)
+          setReplyText('')
+          setTimeout(() => setReplySentSuccess(false), 4000)
+        },
+      },
+    )
   }
 
   const handleToggleArchive = async () => {
@@ -202,7 +202,7 @@ export const ContactView: React.FC = () => {
               </div>
             ) : (
               messages.map((msg) => {
-                const isSelected = selectedId === msg.id
+                const isSelected = activeMessageId === msg.id
                 return (
                   <div
                     key={msg.id}

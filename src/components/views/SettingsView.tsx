@@ -24,7 +24,7 @@ import {
   Mail,
 } from 'lucide-react';
 import type { AgencySettings } from '../../types';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/use-theme';
 import { useAuth } from '../../auth/use-auth';
 import { authClient } from '../../lib/auth-client';
 import { updateAdminProfile } from '../../api/admin';

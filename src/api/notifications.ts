@@ -39,7 +39,7 @@ export async function fetchAdminNotifications(
   if (params?.unreadOnly !== undefined) query.set('unreadOnly', String(params.unreadOnly))
 
   const qs = query.toString()
-  const path = qs ? `/api/v1/admin/notifications?${qs}` : '/api/v1/admin/notifications'
+  const path = qs ? `/admin/notifications?${qs}` : '/admin/notifications'
 
   const res = (await http.get(path)) as {
     data: AdminNotificationItem[]
@@ -54,7 +54,7 @@ export async function fetchAdminNotifications(
 }
 
 export async function fetchAdminNotificationUnreadCount(): Promise<number> {
-  const res = (await http.get('/api/v1/admin/notifications/unread-count')) as {
+  const res = (await http.get('/admin/notifications/unread-count')) as {
     data: { unreadCount: number }
   }
   return res.data.unreadCount
@@ -63,14 +63,14 @@ export async function fetchAdminNotificationUnreadCount(): Promise<number> {
 export async function markAdminNotificationRead(
   id: string,
 ): Promise<{ id: string; readAt: string }> {
-  const res = (await http.patch(`/api/v1/admin/notifications/${id}/read`)) as {
+  const res = (await http.patch(`/admin/notifications/${id}/read`)) as {
     data: { id: string; readAt: string }
   }
   return res.data
 }
 
 export async function markAllAdminNotificationsRead(): Promise<number> {
-  const res = (await http.post('/api/v1/admin/notifications/read-all')) as {
+  const res = (await http.post('/admin/notifications/read-all')) as {
     data: { updatedCount: number }
   }
   return res.data.updatedCount

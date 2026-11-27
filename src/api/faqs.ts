@@ -51,21 +51,21 @@ export async function fetchAdminFaqs(filters?: ListFaqsFilters): Promise<AdminFa
   if (filters?.category) params.category = filters.category
   if (filters?.scope) params.scope = filters.scope
 
-  const res = (await http.get('/api/v1/admin/faqs', { params })) as {
+  const res = (await http.get('/admin/faqs', { params })) as {
     data: AdminFaq[]
   }
   return res.data
 }
 
 export async function fetchFaqById(id: string): Promise<AdminFaq> {
-  const res = (await http.get(`/api/v1/admin/faqs/${id}`)) as {
+  const res = (await http.get(`/admin/faqs/${id}`)) as {
     data: AdminFaq
   }
   return res.data
 }
 
 export async function createFaq(input: CreateFaqInput): Promise<AdminFaq> {
-  const res = (await http.post('/api/v1/admin/faqs', input)) as {
+  const res = (await http.post('/admin/faqs', input)) as {
     data: AdminFaq
   }
   return res.data
@@ -75,7 +75,7 @@ export async function updateFaq(
   id: string,
   input: UpdateFaqInput,
 ): Promise<AdminFaq> {
-  const res = (await http.put(`/api/v1/admin/faqs/${id}`, input)) as {
+  const res = (await http.put(`/admin/faqs/${id}`, input)) as {
     data: AdminFaq
   }
   return res.data
@@ -85,20 +85,20 @@ export async function toggleFaqActive(
   id: string,
   isActive: boolean,
 ): Promise<AdminFaq> {
-  const res = (await http.patch(`/api/v1/admin/faqs/${id}/status`, {
+  const res = (await http.patch(`/admin/faqs/${id}/status`, {
     isActive,
   })) as { data: AdminFaq }
   return res.data
 }
 
 export async function deleteFaq(id: string): Promise<void> {
-  await http.delete(`/api/v1/admin/faqs/${id}`)
+  await http.delete(`/admin/faqs/${id}`)
 }
 
 export async function reorderFaqs(
   items: { id: string; displayOrder: number }[],
 ): Promise<void> {
-  await http.put('/api/v1/admin/faqs/reorder', { items })
+  await http.put('/admin/faqs/reorder', { items })
 }
 
 export function useFaqsQuery(filters?: ListFaqsFilters) {

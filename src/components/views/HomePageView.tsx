@@ -22,7 +22,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/use-theme';
 import { DeleteConfirmModal } from '../common/DeleteConfirmModal';
 import { ImageUploadField } from '../common/ImageUploadField';
 import {

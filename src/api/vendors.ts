@@ -202,14 +202,14 @@ export async function fetchAdminVendors(
   if (params.page !== undefined) queryParams.page = String(params.page)
   if (params.limit !== undefined) queryParams.limit = String(params.limit)
 
-  const res = (await http.get('/api/v1/admin/vendors', {
+  const res = (await http.get('/admin/vendors', {
     params: queryParams,
-  })) as ListAdminVendorsResponse
-  return res
+  })) as { data: ListAdminVendorsResponse }
+  return res.data
 }
 
 export async function fetchAdminVendorById(id: string): Promise<AdminVendorDetail> {
-  const res = (await http.get(`/api/v1/admin/vendors/${id}`)) as {
+  const res = (await http.get(`/admin/vendors/${id}`)) as {
     data: AdminVendorDetail
   }
   return res.data
@@ -218,7 +218,7 @@ export async function fetchAdminVendorById(id: string): Promise<AdminVendorDetai
 export async function createAdminVendor(
   input: CreateAdminVendorInput,
 ): Promise<AdminVendorDetail> {
-  const res = (await http.post('/api/v1/admin/vendors', input)) as {
+  const res = (await http.post('/admin/vendors', input)) as {
     data: AdminVendorDetail
   }
   return res.data
@@ -228,7 +228,7 @@ export async function updateAdminVendor(
   id: string,
   input: UpdateAdminVendorInput,
 ): Promise<AdminVendorDetail> {
-  const res = (await http.patch(`/api/v1/admin/vendors/${id}`, input)) as {
+  const res = (await http.patch(`/admin/vendors/${id}`, input)) as {
     data: AdminVendorDetail
   }
   return res.data
@@ -238,7 +238,7 @@ export async function updateAdminVendorStatus(
   id: string,
   status: VendorStatus,
 ): Promise<AdminVendorDetail> {
-  const res = (await http.patch(`/api/v1/admin/vendors/${id}/status`, {
+  const res = (await http.patch(`/admin/vendors/${id}/status`, {
     status,
   })) as { data: AdminVendorDetail }
   return res.data
@@ -248,7 +248,7 @@ export async function updateAdminVendorPortalAccess(
   id: string,
   portalAccess: boolean,
 ): Promise<AdminVendorDetail> {
-  const res = (await http.patch(`/api/v1/admin/vendors/${id}/portal-access`, {
+  const res = (await http.patch(`/admin/vendors/${id}/portal-access`, {
     portalAccess,
   })) as { data: AdminVendorDetail }
   return res.data
@@ -258,23 +258,23 @@ export async function updateAdminVendorTerritories(
   id: string,
   destinationIds: string[],
 ): Promise<AdminVendorDetail> {
-  const res = (await http.put(`/api/v1/admin/vendors/${id}/territories`, {
+  const res = (await http.put(`/admin/vendors/${id}/territories`, {
     destinationIds,
   })) as { data: AdminVendorDetail }
   return res.data
 }
 
 export async function deleteAdminVendor(id: string): Promise<{ success: boolean }> {
-  const res = (await http.delete(`/api/v1/admin/vendors/${id}`)) as {
-    success: boolean
+  const res = (await http.delete(`/admin/vendors/${id}`)) as {
+    data: { success: boolean }
   }
-  return res
+  return res.data
 }
 
 export async function fetchVendorMembers(
   vendorId: string,
 ): Promise<VendorMemberItem[]> {
-  const res = (await http.get(`/api/v1/admin/vendors/${vendorId}/members`)) as {
+  const res = (await http.get(`/admin/vendors/${vendorId}/members`)) as {
     data: VendorMemberItem[]
   }
   return res.data
@@ -285,7 +285,7 @@ export async function inviteVendorMember(
   input: InviteVendorMemberInput,
 ): Promise<VendorMemberItem> {
   const res = (await http.post(
-    `/api/v1/admin/vendors/${vendorId}/members`,
+    `/admin/vendors/${vendorId}/members`,
     input,
   )) as { data: VendorMemberItem }
   return res.data
@@ -294,7 +294,7 @@ export async function inviteVendorMember(
 export async function fetchVendorPayouts(
   vendorId: string,
 ): Promise<VendorPayoutItem[]> {
-  const res = (await http.get(`/api/v1/admin/vendors/${vendorId}/payouts`)) as {
+  const res = (await http.get(`/admin/vendors/${vendorId}/payouts`)) as {
     data: VendorPayoutItem[]
   }
   return res.data
@@ -305,7 +305,7 @@ export async function createVendorPayout(
   input: CreateVendorPayoutInput,
 ): Promise<VendorPayoutItem> {
   const res = (await http.post(
-    `/api/v1/admin/vendors/${vendorId}/payouts`,
+    `/admin/vendors/${vendorId}/payouts`,
     input,
   )) as { data: VendorPayoutItem }
   return res.data
@@ -317,7 +317,7 @@ export async function updateVendorPayout(
   input: UpdateVendorPayoutInput,
 ): Promise<VendorPayoutItem> {
   const res = (await http.patch(
-    `/api/v1/admin/vendors/${vendorId}/payouts/${payoutId}`,
+    `/admin/vendors/${vendorId}/payouts/${payoutId}`,
     input,
   )) as { data: VendorPayoutItem }
   return res.data
@@ -327,7 +327,7 @@ export async function fetchVendorCompletedTours(
   vendorId: string,
 ): Promise<VendorCompletedTourItem[]> {
   const res = (await http.get(
-    `/api/v1/admin/vendors/${vendorId}/completed-tours`,
+    `/admin/vendors/${vendorId}/completed-tours`,
   )) as { data: VendorCompletedTourItem[] }
   return res.data
 }
@@ -337,7 +337,7 @@ export async function assignVendorLead(
   input: AssignVendorLeadInput,
 ): Promise<{ id: string; assignedVendorId: string | null; vendorLeadStatus: string }> {
   const res = (await http.put(
-    `/api/v1/admin/enquiries/${enquiryId}/vendor-assignment`,
+    `/admin/enquiries/${enquiryId}/vendor-assignment`,
     input,
   )) as { data: { id: string; assignedVendorId: string | null; vendorLeadStatus: string } }
   return res.data
@@ -353,7 +353,7 @@ export async function recordVendorLeadResponse(
   vendorRespondedAt: string | null
 }> {
   const res = (await http.put(
-    `/api/v1/admin/enquiries/${enquiryId}/vendor-response`,
+    `/admin/enquiries/${enquiryId}/vendor-response`,
     input,
   )) as {
     data: {
@@ -377,7 +377,7 @@ export async function recordVendorTourFeedback(
   feedback: string | null
 }> {
   const res = (await http.put(
-    `/api/v1/admin/enquiries/${enquiryId}/vendor-feedback`,
+    `/admin/enquiries/${enquiryId}/vendor-feedback`,
     input,
   )) as {
     data: {

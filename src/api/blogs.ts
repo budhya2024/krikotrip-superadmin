@@ -142,7 +142,7 @@ export interface AdminBlogListResult {
 }
 
 export async function fetchAdminBlogCategories(): Promise<AdminBlogCategory[]> {
-  const res = (await http.get('/api/v1/admin/blog-categories')) as {
+  const res = (await http.get('/admin/blog-categories')) as {
     data: AdminBlogCategory[]
   }
   return res.data
@@ -151,7 +151,7 @@ export async function fetchAdminBlogCategories(): Promise<AdminBlogCategory[]> {
 export async function createAdminBlogCategory(
   input: CreateBlogCategoryInput,
 ): Promise<AdminBlogCategory> {
-  const res = (await http.post('/api/v1/admin/blog-categories', input)) as {
+  const res = (await http.post('/admin/blog-categories', input)) as {
     data: AdminBlogCategory
   }
   return res.data
@@ -161,20 +161,20 @@ export async function updateAdminBlogCategory(
   id: string,
   input: UpdateBlogCategoryInput,
 ): Promise<AdminBlogCategory> {
-  const res = (await http.put(`/api/v1/admin/blog-categories/${id}`, input)) as {
+  const res = (await http.put(`/admin/blog-categories/${id}`, input)) as {
     data: AdminBlogCategory
   }
   return res.data
 }
 
 export async function deleteAdminBlogCategory(id: string): Promise<void> {
-  await http.delete(`/api/v1/admin/blog-categories/${id}`)
+  await http.delete(`/admin/blog-categories/${id}`)
 }
 
 export async function reorderAdminBlogCategories(
   items: ReorderBlogCategoryItem[],
 ): Promise<void> {
-  await http.put('/api/v1/admin/blog-categories/reorder', { items })
+  await http.put('/admin/blog-categories/reorder', { items })
 }
 
 export async function fetchAdminBlogs(
@@ -189,7 +189,7 @@ export async function fetchAdminBlogs(
   if (params?.limit) query.set('limit', String(params.limit))
 
   const qs = query.toString()
-  const path = qs ? `/api/v1/admin/blogs?${qs}` : '/api/v1/admin/blogs'
+  const path = qs ? `/admin/blogs?${qs}` : '/admin/blogs'
 
   const res = (await http.get(path)) as {
     data: AdminBlogListItem[]
@@ -204,7 +204,7 @@ export async function fetchAdminBlogs(
 }
 
 export async function fetchAdminBlogById(id: string): Promise<AdminBlogDetail> {
-  const res = (await http.get(`/api/v1/admin/blogs/${id}`)) as {
+  const res = (await http.get(`/admin/blogs/${id}`)) as {
     data: AdminBlogDetail
   }
   return res.data
@@ -213,7 +213,7 @@ export async function fetchAdminBlogById(id: string): Promise<AdminBlogDetail> {
 export async function createAdminBlog(
   input: CreateBlogPostInput,
 ): Promise<AdminBlogDetail> {
-  const res = (await http.post('/api/v1/admin/blogs', input)) as {
+  const res = (await http.post('/admin/blogs', input)) as {
     data: AdminBlogDetail
   }
   return res.data
@@ -223,7 +223,7 @@ export async function updateAdminBlog(
   id: string,
   input: UpdateBlogPostInput,
 ): Promise<AdminBlogDetail> {
-  const res = (await http.put(`/api/v1/admin/blogs/${id}`, input)) as {
+  const res = (await http.put(`/admin/blogs/${id}`, input)) as {
     data: AdminBlogDetail
   }
   return res.data
@@ -233,14 +233,14 @@ export async function patchAdminBlogStatus(
   id: string,
   input: PatchBlogStatusInput,
 ): Promise<AdminBlogDetail> {
-  const res = (await http.patch(`/api/v1/admin/blogs/${id}/status`, input)) as {
+  const res = (await http.patch(`/admin/blogs/${id}/status`, input)) as {
     data: AdminBlogDetail
   }
   return res.data
 }
 
 export async function deleteAdminBlog(id: string): Promise<void> {
-  await http.delete(`/api/v1/admin/blogs/${id}`)
+  await http.delete(`/admin/blogs/${id}`)
 }
 
 export function useAdminBlogCategoriesQuery() {

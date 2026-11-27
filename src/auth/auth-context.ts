@@ -11,6 +11,8 @@ export interface AuthContextValue {
   isLoading: boolean
   isAuthenticated: boolean
   signIn: (email: string, password: string) => Promise<SignInResult>
+  sendSignInCode: (email: string) => Promise<SignInResult>
+  signInWithCode: (email: string, code: string) => Promise<SignInResult>
   signOut: () => Promise<void>
   refreshSession: () => Promise<void>
 }

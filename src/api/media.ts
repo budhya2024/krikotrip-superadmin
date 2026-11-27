@@ -35,7 +35,7 @@ export async function uploadAdminImage(
   formData.append('file', file)
   formData.append('purpose', purpose)
 
-  const response = (await http.post('/api/v1/admin/media/images', formData, {
+  const response = (await http.post('/admin/media/images', formData, {
     headers: {
       'Content-Type': 'multipart/form-data',
     },
@@ -55,7 +55,7 @@ export async function presignVideoUpload(
   sizeBytes: number,
   purpose = 'video',
 ): Promise<PresignVideoResponse> {
-  const response = (await http.post('/api/v1/admin/media/videos/presign', {
+  const response = (await http.post('/admin/media/videos/presign', {
     contentType,
     sizeBytes,
     purpose,
@@ -65,7 +65,7 @@ export async function presignVideoUpload(
 }
 
 export async function completeVideoUpload(mediaId: string): Promise<CompleteVideoResponse> {
-  const response = (await http.post(`/api/v1/admin/media/${mediaId}/complete`, {})) as {
+  const response = (await http.post(`/admin/media/${mediaId}/complete`, {})) as {
     data: CompleteVideoResponse
   }
 

@@ -10,6 +10,7 @@ export type NavigationKey =
   | 'blog'
   | 'gallery'
   | 'contact'
+  | 'newsletter'
   | 'chatbot'
   | 'settings';
 
@@ -48,14 +49,14 @@ export interface Vendor {
   phone: string;
   category: 'Tour Operator' | 'Resort & Hotel' | 'Transport & Fleet' | 'Adventure Guide';
   location: string;
-  assignedDestinations: string[]; // Destination territories e.g. ['Kashmir'], ['Andaman'], ['Kerala'], ['Sundarban'], ['Gangtok']
+  assignedDestinations: string[];
   toursListed: number;
-  toursCompleted?: number; // total completed tours counter
-  completedToursList?: VendorCompletedTour[]; // detailed list of completed tours
+  toursCompleted?: number;
+  completedToursList?: VendorCompletedTour[];
   totalPayoutDisbursed?: number;
   rating?: number;
-  commissionRate: number; // in percentage e.g. 10
-  portalAccess: boolean; // whether vendor can log in to vendor portal
+  commissionRate: number;
+  portalAccess: boolean;
   portalRole: 'Vendor Admin' | 'Vendor Manager' | 'Staff';
   status: 'Active' | 'Pending Approval' | 'Suspended';
   createdAt: string;
@@ -89,13 +90,13 @@ export interface TourReview {
   customerEmail?: string;
   customerPhone?: string;
   customerAvatar?: string;
-  rating: number; // 1 to 5
+  rating: number;
   date: string;
   comment: string;
   verifiedBooking: boolean;
   status: 'Approved' | 'Pending' | 'Hidden';
-  showOnPackage?: boolean; // active to show on the tour package page
-  showOnHome?: boolean;    // show on home page badge / featured
+  showOnPackage?: boolean;
+  showOnHome?: boolean;
   adminReply?: string;
   photos?: string[];
 }
@@ -128,7 +129,7 @@ export interface BookingEnquiry {
   customerEmail: string;
   customerPhone: string;
   tourName: string;
-  destination: string;      // e.g. 'Kashmir', 'Andaman', 'Kerala', 'Sundarban', 'Gangtok'
+  destination: string;
   travelDate: string;
   passengers: number;
   budget: string;
@@ -136,19 +137,17 @@ export interface BookingEnquiry {
   createdAt: string;
   notes?: string;
 
-  // Lead Assignment & Vendor Portal
   assignedVendorId?: string;
   assignedVendorName?: string;
   vendorLeadStatus: 'Unassigned' | 'Sent to Vendor' | 'Accepted' | 'Declined';
 
-  // Booking Price Management
-  baseCost: number;         // Net vendor cost
-  markupPercent: number;    // Agency markup % e.g. 15%
-  taxPercent: number;       // Taxes e.g. 5%
-  discountAmount: number;   // Discount in ₹
-  finalQuotedPrice: number; // Final selling price to guest
-  vendorPayout: number;     // Calculated payout to vendor
-  agencyMargin: number;     // Agency profit
+  baseCost: number;
+  markupPercent: number;
+  taxPercent: number;
+  discountAmount: number;
+  finalQuotedPrice: number;
+  vendorPayout: number;
+  agencyMargin: number;
 }
 
 export interface BlogPost {
@@ -169,7 +168,6 @@ export interface BlogPost {
   content?: string;
   tags?: string[];
 
-  // SEO Management Features
   seoTitle?: string;
   metaDescription?: string;
   canonicalUrl?: string;

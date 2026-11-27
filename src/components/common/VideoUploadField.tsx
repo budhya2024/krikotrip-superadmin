@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react'
 import axios from 'axios'
 import { AlertCircle, Film, Link as LinkIcon, Loader2, X } from 'lucide-react'
 import { completeVideoUpload, presignVideoUpload } from '../../api/media'
-import { useTheme } from '../../context/ThemeContext'
+import { useTheme } from '../../context/use-theme'
 
 interface VideoUploadFieldProps {
   label?: string

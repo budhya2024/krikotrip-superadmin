@@ -17,7 +17,7 @@ import {
   Clock,
   AlertCircle,
 } from 'lucide-react';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/use-theme';
 import {
   useCreateVendorPayoutMutation,
   useUpdateVendorPortalAccessMutation,
@@ -27,7 +27,7 @@ import {
   type AdminVendorDetail,
   type VendorPayoutStatus,
 } from '../../api/vendors';
-import { getDestinationBadgeStyle } from './VendorPortalView';
+import { getDestinationBadgeStyle } from '../../lib/destinations';
 
 interface VendorDetailsModalProps {
   isOpen: boolean;

@@ -29,7 +29,7 @@ import {
   Cell,
 } from 'recharts';
 import type { NavigationKey } from '../../types';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/use-theme';
 import { DropdownFilter } from '../common/DropdownFilter';
 import {
   useDashboardDestinationBookingsQuery,
@@ -329,7 +329,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     fontSize: '12px',
                     color: theme === 'dark' ? '#f8fafc' : '#0f172a',
                   }}
-                  formatter={(value: any) => [
+                  formatter={(value) => [
                     chartMetric === 'revenue'
                       ? `₹${Number(value).toLocaleString('en-IN')}`
                       : `${value} bookings`,
@@ -399,7 +399,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     fontSize: '12px',
                     color: theme === 'dark' ? '#f8fafc' : '#0f172a',
                   }}
-                  formatter={(val: any, _name: any, item: any) => [
+                  formatter={(val, _name, item) => [
                     `${val} Booked (${item?.payload?.share ?? 0}% share)`,
                     'Volume',
                   ]}
@@ -463,7 +463,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       fontSize: '12px',
                       color: theme === 'dark' ? '#f8fafc' : '#0f172a',
                     }}
-                    formatter={(val: any, name: any) => [
+                    formatter={(val, name) => [
                       `${val} leads (${
                         totalLeads > 0
                           ? ((Number(val) / totalLeads) * 100).toFixed(1)

@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react'
 import { AlertCircle, ChevronLeft, ChevronRight, Loader2, Plus, Trash2 } from 'lucide-react'
 import { uploadAdminImage } from '../../api/media'
-import { useTheme } from '../../context/ThemeContext'
+import { useTheme } from '../../context/use-theme'
 
 interface ImageGalleryFieldProps {
   label?: string

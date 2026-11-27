@@ -16,7 +16,7 @@ export interface AdminSessionResponse {
 }
 
 export async function fetchAdminSession(): Promise<AdminUser> {
-  const res = (await http.get('/api/v1/admin/session')) as AdminSessionResponse
+  const res = (await http.get('/admin/session')) as AdminSessionResponse
   return res.data.user
 }
 
@@ -26,6 +26,6 @@ export interface UpdateAdminProfileInput {
 }
 
 export async function updateAdminProfile(input: UpdateAdminProfileInput): Promise<AdminUser> {
-  const res = (await http.patch('/api/v1/admin/profile', input)) as AdminSessionResponse
+  const res = (await http.patch('/admin/profile', input)) as AdminSessionResponse
   return res.data.user
 }

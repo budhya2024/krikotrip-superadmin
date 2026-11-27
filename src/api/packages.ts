@@ -208,7 +208,7 @@ export async function fetchAdminPackages(
   if (params?.page) queryParams.page = String(params.page)
   if (params?.limit) queryParams.limit = String(params.limit)
 
-  const res = (await http.get('/api/v1/admin/packages', {
+  const res = (await http.get('/admin/packages', {
     params: queryParams,
   })) as ListAdminPackagesResponse
 
@@ -216,7 +216,7 @@ export async function fetchAdminPackages(
 }
 
 export async function fetchAdminPackageById(id: string): Promise<AdminPackageDetail> {
-  const res = (await http.get(`/api/v1/admin/packages/${id}`)) as {
+  const res = (await http.get(`/admin/packages/${id}`)) as {
     data: AdminPackageDetail
   }
   return res.data
@@ -225,7 +225,7 @@ export async function fetchAdminPackageById(id: string): Promise<AdminPackageDet
 export async function createPackage(
   input: CreatePackageInput,
 ): Promise<AdminPackageDetail> {
-  const res = (await http.post('/api/v1/admin/packages', input)) as {
+  const res = (await http.post('/admin/packages', input)) as {
     data: AdminPackageDetail
   }
   return res.data
@@ -235,7 +235,7 @@ export async function updatePackage(
   id: string,
   input: UpdatePackageInput,
 ): Promise<AdminPackageDetail> {
-  const res = (await http.put(`/api/v1/admin/packages/${id}`, input)) as {
+  const res = (await http.put(`/admin/packages/${id}`, input)) as {
     data: AdminPackageDetail
   }
   return res.data
@@ -245,21 +245,21 @@ export async function patchPackageStatus(
   id: string,
   status: PackageStatus,
 ): Promise<AdminPackageDetail> {
-  const res = (await http.patch(`/api/v1/admin/packages/${id}/status`, { status })) as {
+  const res = (await http.patch(`/admin/packages/${id}/status`, { status })) as {
     data: AdminPackageDetail
   }
   return res.data
 }
 
 export async function duplicatePackage(id: string): Promise<AdminPackageDetail> {
-  const res = (await http.post(`/api/v1/admin/packages/${id}/duplicate`)) as {
+  const res = (await http.post(`/admin/packages/${id}/duplicate`)) as {
     data: AdminPackageDetail
   }
   return res.data
 }
 
 export async function deletePackage(id: string): Promise<void> {
-  await http.delete(`/api/v1/admin/packages/${id}`)
+  await http.delete(`/admin/packages/${id}`)
 }
 
 export function useAdminPackagesQuery(params?: ListAdminPackagesParams) {

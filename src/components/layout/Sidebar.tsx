@@ -6,6 +6,7 @@ import {
   BookOpen,
   Image as GalleryIcon,
   Mail,
+  Newspaper,
   Settings as SettingsIcon,
   LayoutDashboard,
   Home,
@@ -18,7 +19,7 @@ import {
   LogOut,
 } from 'lucide-react';
 import type { NavigationKey, NavItem } from '../../types';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/use-theme';
 import { useAuth } from '../../auth/use-auth';
 import brandLogo from '../../assets/images/brand-logo.png';
 
@@ -89,6 +90,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
       iconName: 'Mail',
     },
     {
+      id: 'newsletter',
+      label: 'Newsletter',
+      iconName: 'Newspaper',
+    },
+    {
       id: 'chatbot',
       label: 'Chatbot',
       iconName: 'Bot',
@@ -123,6 +129,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
         return <GalleryIcon className={iconClass} />;
       case 'Mail':
         return <Mail className={iconClass} />;
+      case 'Newspaper':
+        return <Newspaper className={iconClass} />;
       case 'Bot':
         return <Bot className={iconClass} />;
       case 'SettingsIcon':

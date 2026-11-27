@@ -59,7 +59,7 @@ export async function fetchContactMessages(
   if (params?.limit) query.set('limit', String(params.limit))
 
   const qs = query.toString()
-  const path = qs ? `/api/v1/admin/contact-messages?${qs}` : '/api/v1/admin/contact-messages'
+  const path = qs ? `/admin/contact-messages?${qs}` : '/admin/contact-messages'
 
   const res = (await http.get(path)) as {
     data: ContactMessageItem[]
@@ -82,7 +82,7 @@ export function useContactMessagesQuery(params?: ListContactMessagesParams) {
 }
 
 export async function fetchContactMessageDetail(id: string): Promise<ContactMessageDetail> {
-  const res = (await http.get(`/api/v1/admin/contact-messages/${id}`)) as {
+  const res = (await http.get(`/admin/contact-messages/${id}`)) as {
     data: ContactMessageDetail
   }
   return res.data
@@ -106,7 +106,7 @@ export function useUpdateContactMessageStatusMutation() {
       id: string
       status: 'unread' | 'read' | 'replied' | 'archived'
     }) => {
-      const res = (await http.patch(`/api/v1/admin/contact-messages/${id}/status`, {
+      const res = (await http.patch(`/admin/contact-messages/${id}/status`, {
         status,
       })) as { data: ContactMessageDetail }
       return res.data
@@ -129,7 +129,7 @@ export function useSendContactReplyMutation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async ({ id, body }: { id: string; body: string }) => {
-      const res = (await http.post(`/api/v1/admin/contact-messages/${id}/replies`, {
+      const res = (await http.post(`/admin/contact-messages/${id}/replies`, {
         body,
       })) as { data: ContactReplyItem }
       return res.data
@@ -145,7 +145,7 @@ export function useDeleteContactMessageMutation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      await http.delete(`/api/v1/admin/contact-messages/${id}`)
+      await http.delete(`/admin/contact-messages/${id}`)
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.contacts.all })
