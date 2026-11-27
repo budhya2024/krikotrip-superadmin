@@ -20,9 +20,10 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Tour, ItineraryDay, TourFaq } from '../../types';
+import type { GalleryImage, Tour, ItineraryDay, TourFaq } from '../../types';
 import { useTheme } from '../../context/use-theme';
 import { ImageUploadField } from '../common/ImageUploadField';
+import { ImageGalleryField } from '../common/ImageGalleryField';
 import { useDestinationsQuery } from '../../api/destinations';
 import { useThemesQuery } from '../../api/themes';
 import {
@@ -62,64 +63,45 @@ const toPackageStatus = (val: string): PackageStatus => {
   return 'published';
 };
 
-const DEFAULT_FEATURED_IMAGE =
-  'https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80';
-
-const DEFAULT_HIGHLIGHTS = [
-  'Private chauffeured airport transfers in premium climate-controlled vehicles',
-  'Exclusive boutique heritage stays and 4-star waterfront accommodations',
-  'Curated sightseeing itinerary with priority monument entry passes',
-  '24/7 dedicated local tour coordinator and concierge support',
-];
-
-const DEFAULT_ITINERARY: ItineraryDay[] = [
-  {
-    dayNumber: 1,
-    title: 'Arrival & Welcome Reception',
-    description: 'Meet our tour chauffeur at airport, check into resort, and relax.',
-    transport: 'Private Luxury Vehicle',
-    activities: 'Airport Pick-up, Check-in, Sunset walk',
-    meals: 'Dinner Included',
-    accommodation: 'Premium Beach Resort',
-    highlightPhotos: [
-      'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80',
-    ],
-  },
-];
-
-const DEFAULT_INCLUSIONS = [
-  'Luxury hotel & heritage resort accommodation on twin sharing basis',
-  'Daily lavish buffet breakfast & chef-curated regional dinners',
-  'Private dedicated air-conditioned tourist vehicle for transfers & sightseeing',
-  'All toll taxes, parking charges, driver allowances & permit processing',
-];
-
-const DEFAULT_EXCLUSIONS = [
-  'Domestic or international flights / train tickets to destination',
-  'Personal expenses such as laundry, alcoholic beverages, and minibar usage',
-  'Optional adventure activities and water sports gear rentals',
-  'Mandatory 5% GST surcharge at final check-out',
-];
-
-const DEFAULT_FAQS: TourFaq[] = [
-  {
-    id: 'faq-1',
-    question: 'What is the best time of year to book this package?',
-    answer: 'Peak travel season runs from October through April with pleasant temperatures, calm waters, and crystal clear skies.',
-  },
-  {
-    id: 'faq-2',
-    question: 'Are all inner-line permits and entry passes included?',
-    answer: 'Yes! All required tourist permits, environmental fees, and monument entry passes mentioned in the itinerary are fully pre-cleared by our ground team.',
-  },
-];
-
 const TOUR_CATEGORY_BY_PACKAGE_CATEGORY: Record<PackageCategory, Tour['category']> = {
   adventure: 'Adventure',
   luxury: 'Luxury',
   honeymoon: 'Honeymoon',
   family: 'Family',
   cultural: 'Cultural',
+};
+
+interface PackageFormCheck {
+  title: string;
+  hasDestination: boolean;
+  days: number;
+  nights: number;
+  price: number;
+  originalPrice: number;
+  description: string;
+  overview: string;
+  hasCover: boolean;
+  itinerary: ItineraryDay[];
+  faqs: TourFaq[];
+}
+
+const findPackageFormError = (form: PackageFormCheck): string | null => {
+  if (!form.title.trim()) return 'Package title is required.';
+  if (!form.hasDestination) return 'Please select a destination.';
+  if (form.days < 1 || form.days > 60) return 'Enter a duration such as "5 Days / 4 Nights" (1 to 60 days).';
+  if (form.nights > form.days) return 'Nights cannot be more than days.';
+  if (!(form.price > 0)) return 'Enter a selling price greater than zero.';
+  if (form.originalPrice > 0 && form.originalPrice <= form.price) {
+    return 'Original price must be higher than the selling price (or leave it empty).';
+  }
+  if (!form.description.trim()) return 'Short description is required.';
+  if (!form.overview.trim()) return 'Overview is required (About tab).';
+  if (!form.hasCover) return 'Please upload a cover image.';
+  const incompleteDay = form.itinerary.find((day) => !day.title.trim() || !day.description.trim());
+  if (incompleteDay) return `Day ${incompleteDay.dayNumber} needs a title and a description.`;
+  const incompleteFaq = form.faqs.findIndex((faq) => !faq.question.trim() || !faq.answer.trim());
+  if (incompleteFaq >= 0) return `FAQ ${incompleteFaq + 1} needs both a question and an answer.`;
+  return null;
 };
 
 const TOUR_STATUS_BY_PACKAGE_STATUS: Record<PackageStatus, Tour['status']> = {
@@ -145,6 +127,8 @@ interface TourFormState {
   originalPrice: number;
   seatsAvailable: number;
   featuredImage: string;
+  coverMediaId: string | null;
+  gallery: GalleryImage[];
   status: Tour['status'];
   isFeatured: boolean;
   featuredRank: number;
@@ -180,35 +164,36 @@ const buildTourForm = (tour: Tour | null): TourFormState => ({
   country: tour?.country || 'India',
   category: tour?.category || 'Luxury',
   travelType: 'couple',
-  duration: tour?.duration || '6 Days / 5 Nights',
-  price: tour?.price || 25000,
+  duration: tour?.duration || '',
+  price: tour?.price || 0,
   originalPrice: 0,
   seatsAvailable: tour?.seatsAvailable || 10,
-  featuredImage: tour?.featuredImage || DEFAULT_FEATURED_IMAGE,
-  status: tour?.status || 'Published',
+  featuredImage: tour?.featuredImage || '',
+  coverMediaId: null,
+  gallery: [],
+  status: tour?.status || 'Draft',
   isFeatured: false,
   featuredRank: 1,
   badgeLabel: '',
   selectedThemeIds: [],
-  description:
-    tour?.description || 'Experience the pinnacle of travel luxury and adventure with KrikoTrip.',
+  description: tour?.description || '',
   overview: '',
-  highlights: tour?.highlights || DEFAULT_HIGHLIGHTS,
+  highlights: tour?.highlights || [],
   hotelName: '',
   hotelStars: 4,
   hotelRoom: '',
   hotelAmenities: [],
-  groupSize: '2-12 travelers',
-  languages: 'English, Hindi',
-  bestSeason: 'Oct - May',
+  groupSize: '',
+  languages: '',
+  bestSeason: '',
   startingPoint: '',
   endingPoint: '',
   seoTitle: '',
   metaDescription: '',
-  itinerary: tour?.itinerary || DEFAULT_ITINERARY,
-  inclusions: tour?.inclusions || DEFAULT_INCLUSIONS,
-  exclusions: tour?.exclusions || DEFAULT_EXCLUSIONS,
-  faqs: tour?.faqs || DEFAULT_FAQS,
+  itinerary: tour?.itinerary || [],
+  inclusions: tour?.inclusions || [],
+  exclusions: tour?.exclusions || [],
+  faqs: tour?.faqs || [],
 });
 
 const toItineraryDay = (day: ItineraryDayItem): ItineraryDay => ({
@@ -219,7 +204,9 @@ const toItineraryDay = (day: ItineraryDayItem): ItineraryDay => ({
   activities: Array.isArray(day.activities) ? day.activities.join(', ') : '',
   meals: day.meals || '',
   accommodation: day.stay || '',
-  highlightPhotos: (day.media || []).map((m) => m.url),
+  photos: [...(day.media || [])]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((m) => ({ id: m.id, url: m.url })),
 });
 
 const toTourFaq = (faq: PackageFaqItem, index: number): TourFaq => ({
@@ -244,6 +231,10 @@ const applyPackageDetail = (form: TourFormState, detail: AdminPackageDetail): To
   originalPrice: detail.originalPricePaise ? Math.round(detail.originalPricePaise / 100) : 0,
   seatsAvailable: detail.seatsAvailable ?? 10,
   featuredImage: detail.coverImageUrl || '',
+  coverMediaId: detail.coverMediaId,
+  gallery: [...detail.gallery]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((g) => ({ id: g.id, url: g.url })),
   status: TOUR_STATUS_BY_PACKAGE_STATUS[detail.status],
   isFeatured: detail.isFeatured,
   featuredRank: detail.featuredRank || 1,
@@ -350,6 +341,8 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
   const [originalPrice, setOriginalPrice] = useState<number>(initialForm.originalPrice);
   const [seatsAvailable, setSeatsAvailable] = useState<number>(initialForm.seatsAvailable);
   const [featuredImage, setFeaturedImage] = useState(initialForm.featuredImage);
+  const [coverMediaId, setCoverMediaId] = useState<string | null>(initialForm.coverMediaId);
+  const [gallery, setGallery] = useState<GalleryImage[]>(initialForm.gallery);
   const [status, setStatus] = useState<Tour['status']>(initialForm.status);
   const [isFeatured, setIsFeatured] = useState(initialForm.isFeatured);
   const [badgeLabel, setBadgeLabel] = useState(initialForm.badgeLabel);
@@ -375,7 +368,6 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
 
   const [itinerary, setItinerary] = useState<ItineraryDay[]>(initialForm.itinerary);
   const [expandedDays, setExpandedDays] = useState<Record<number, boolean>>({ 1: true });
-  const [newPhotoUrl, setNewPhotoUrl] = useState<Record<number, string>>({});
 
   const [inclusions, setInclusions] = useState<string[]>(initialForm.inclusions);
   const [exclusions, setExclusions] = useState<string[]>(initialForm.exclusions);
@@ -420,15 +412,13 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
     const nextDayNum = itinerary.length + 1;
     const newDay: ItineraryDay = {
       dayNumber: nextDayNum,
-      title: `Day ${nextDayNum}: Sightseeing & Excursion`,
-      description: 'Full day guided exploration of prominent scenic viewpoints, cultural landmarks, and local artisan markets.',
-      transport: 'Private Tourist Vehicle',
-      activities: 'Guided sightseeing, Photo stops, Local market visit',
-      meals: 'Breakfast Included',
-      accommodation: 'Standard Premium Resort / Hotel',
-      highlightPhotos: [
-        'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80',
-      ],
+      title: '',
+      description: '',
+      transport: '',
+      activities: '',
+      meals: '',
+      accommodation: '',
+      photos: [],
     };
     setItinerary([...itinerary, newDay]);
     setExpandedDays((prev) => ({ ...prev, [nextDayNum]: true }));
@@ -444,32 +434,6 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
     const filtered = itinerary.filter((d) => d.dayNumber !== dayNum);
     const renumbered = filtered.map((d, i) => ({ ...d, dayNumber: i + 1 }));
     setItinerary(renumbered);
-  };
-
-  const handleAddDayPhoto = (dayNum: number) => {
-    const url = newPhotoUrl[dayNum]?.trim();
-    if (!url) return;
-    setItinerary(
-      itinerary.map((d) =>
-        d.dayNumber === dayNum
-          ? { ...d, highlightPhotos: [...(d.highlightPhotos || []), url] }
-          : d
-      )
-    );
-    setNewPhotoUrl((prev) => ({ ...prev, [dayNum]: '' }));
-  };
-
-  const handleRemoveDayPhoto = (dayNum: number, photoIdx: number) => {
-    setItinerary(
-      itinerary.map((d) =>
-        d.dayNumber === dayNum
-          ? {
-            ...d,
-            highlightPhotos: (d.highlightPhotos || []).filter((_, i) => i !== photoIdx),
-          }
-          : d
-      )
-    );
   };
 
   const handleAddInclusion = () => {
@@ -509,22 +473,35 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
     setFaqs(faqs.filter((f) => f.id !== id));
   };
 
-  const handleSaveAll = async (e?: React.FormEvent) => {
+  const handleSaveAll = (e?: React.FormEvent) => {
     if (e && e.preventDefault) e.preventDefault();
 
-    const selectedDest = destinationsData?.find((d) => d.id === destinationId) || destinationsData?.[0];
-    if (!selectedDest) {
-      toast.error('Please select a valid destination');
+    const selectedDest = destinationsData?.find((d) => d.id === destinationId);
+    const daysMatch = duration.match(/(\d+)\s*Days?/i)?.[1];
+    const nightsMatch = duration.match(/(\d+)\s*Nights?/i)?.[1];
+    const parsedDays = daysMatch ? parseInt(daysMatch, 10) : 0;
+    const parsedNights = nightsMatch ? parseInt(nightsMatch, 10) : Math.max(0, parsedDays - 1);
+
+    const validationError = findPackageFormError({
+      title,
+      hasDestination: Boolean(selectedDest),
+      days: parsedDays,
+      nights: parsedNights,
+      price: Number(price),
+      originalPrice: Number(originalPrice) || 0,
+      description,
+      overview,
+      hasCover: Boolean(coverMediaId),
+      itinerary,
+      faqs,
+    });
+    if (validationError || !selectedDest) {
+      toast.error(validationError ?? 'Please select a destination.');
       return;
     }
 
-    const daysMatch = duration.match(/(\d+)\s*Days?/i);
-    const parsedDays = daysMatch ? parseInt(daysMatch[1]!, 10) : itinerary.length > 0 ? itinerary.length : 5;
-    const nightsMatch = duration.match(/(\d+)\s*Nights?/i);
-    const parsedNights = nightsMatch ? parseInt(nightsMatch[1]!, 10) : Math.max(0, parsedDays - 1);
-
     const payload: CreatePackageInput = {
-      title: title.trim() || 'New Tour Package',
+      title: title.trim(),
       slug: slug.trim() || undefined,
       subtitle: subtitle.trim() || undefined,
       destinationId: selectedDest.id,
@@ -541,13 +518,13 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
       isFeatured,
       featuredRank: isFeatured ? Number(featuredRank) : null,
       badgeLabel: badgeLabel.trim() || null,
-      shortDescription: description.trim() || title,
-      overview: overview.trim() || description.trim() || title,
+      shortDescription: description.trim(),
+      overview: overview.trim(),
       highlights: highlights.filter(Boolean),
       inclusions: inclusions.filter(Boolean),
       exclusions: exclusions.filter(Boolean),
       hotelName: hotelName.trim() || null,
-      hotelStars: Number(hotelStars) || 4,
+      hotelStars: Number(hotelStars) || null,
       hotelRoom: hotelRoom.trim() || null,
       hotelAmenities: hotelAmenities.filter(Boolean),
       tripFacts: {
@@ -557,8 +534,8 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
         startingPoint,
         endingPoint,
       },
-      coverMediaId: null,
-      galleryMediaIds: [],
+      coverMediaId,
+      galleryMediaIds: gallery.map((image) => image.id),
       themeIds: selectedThemeIds,
       itinerary: itinerary.map((d) => ({
         dayNumber: d.dayNumber,
@@ -570,6 +547,7 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
         activities: d.activities
           ? d.activities.split(',').map((s) => s.trim()).filter(Boolean)
           : [],
+        mediaIds: (d.photos || []).map((photo) => photo.id),
       })),
       faqs: faqs.map((f, idx) => ({
         question: f.question,
@@ -580,15 +558,7 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
       metaDescription: metaDescription.trim() || null,
     };
 
-    try {
-      if (effectiveId) {
-        await updateMutation.mutateAsync({ id: effectiveId, input: payload });
-        toast.success('Tour package updated successfully');
-      } else {
-        await createMutation.mutateAsync(payload);
-        toast.success('Tour package created successfully');
-      }
-
+    const handleSaved = () => {
       if (onSave) {
         onSave({
           id: effectiveId || `TR-${Date.now().toString().slice(-4)}`,
@@ -613,9 +583,25 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
       }
 
       onClose();
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to save package';
-      toast.error(msg);
+    };
+
+    if (effectiveId) {
+      updateMutation.mutate(
+        { id: effectiveId, input: payload },
+        {
+          onSuccess: () => {
+            toast.success('Tour package updated successfully');
+            handleSaved();
+          },
+        },
+      );
+    } else {
+      createMutation.mutate(payload, {
+        onSuccess: () => {
+          toast.success('Tour package created successfully');
+          handleSaved();
+        },
+      });
     }
   };
 
@@ -664,7 +650,7 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
             className="px-5 py-1.5 text-xs font-semibold rounded-[4px] bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Check className="w-4 h-4" />
-            <span>{isSaving ? 'Saving...' : effectiveId ? 'Save Changes' : 'Publish Tour Package'}</span>
+            <span>{isSaving ? 'Saving...' : effectiveId ? 'Save Changes' : 'Create Tour Package'}</span>
           </button>
         </div>
       </div>
@@ -1021,9 +1007,22 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
                   <ImageUploadField
                     label="Featured Cover Image *"
                     value={featuredImage}
-                    onChange={setFeaturedImage}
+                    onChange={(url, mediaId) => {
+                      setFeaturedImage(url);
+                      setCoverMediaId(url ? (mediaId ?? coverMediaId) : null);
+                    }}
                     aspectRatio="16/9"
                     placeholder="Choose Cover Image or Drag & Drop"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <ImageGalleryField
+                    label="Gallery Photos"
+                    images={gallery}
+                    onChange={setGallery}
+                    purpose="package"
+                    maxImages={12}
                   />
                 </div>
               </div>
@@ -1434,67 +1433,13 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
                             </div>
                           </div>
 
-                          <div>
-                            <div className="flex items-center justify-between mb-2">
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                                  Day Highlights Photos
-                                </span>
-                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-[4px] bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
-                                  {(day.highlightPhotos || []).length} Photos
-                                </span>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-2.5 overflow-x-auto pb-2">
-                              {(day.highlightPhotos || []).map((imgUrl, photoIdx) => (
-                                <div
-                                  key={photoIdx}
-                                  className="relative group shrink-0 w-28 h-20 rounded-[4px] overflow-hidden border border-slate-200 dark:border-slate-700"
-                                >
-                                  <img
-                                    src={imgUrl}
-                                    alt={`Day ${day.dayNumber} photo ${photoIdx + 1}`}
-                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemoveDayPhoto(day.dayNumber, photoIdx)}
-                                    className="absolute top-1 right-1 p-1 bg-black/70 hover:bg-rose-600 text-white rounded-[4px] opacity-0 group-hover:opacity-100 transition-opacity"
-                                    title="Delete Photo"
-                                  >
-                                    <X className="w-3 h-3" />
-                                  </button>
-                                </div>
-                              ))}
-                            </div>
-
-                            <div className="flex gap-2 mt-2">
-                              <input
-                                type="url"
-                                value={newPhotoUrl[day.dayNumber] || ''}
-                                onChange={(e) =>
-                                  setNewPhotoUrl((prev) => ({
-                                    ...prev,
-                                    [day.dayNumber]: e.target.value,
-                                  }))
-                                }
-                                placeholder="Paste image URL (e.g. https://images.unsplash.com/...)"
-                                className={`flex-1 p-1.5 text-xs rounded-[4px] border outline-none ${theme === 'dark'
-                                  ? 'bg-slate-800 border-slate-700 text-white'
-                                  : 'bg-slate-50 border-slate-200 text-slate-900'
-                                  }`}
-                              />
-                              <button
-                                type="button"
-                                onClick={() => handleAddDayPhoto(day.dayNumber)}
-                                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-[4px] flex items-center gap-1 shrink-0"
-                              >
-                                <Plus className="w-3.5 h-3.5" />
-                                <span>Add Photo</span>
-                              </button>
-                            </div>
-                          </div>
+                          <ImageGalleryField
+                            label="Day Highlights Photos"
+                            images={day.photos || []}
+                            onChange={(photos) => handleUpdateDay(idx, { photos })}
+                            purpose="itinerary"
+                            maxImages={6}
+                          />
                         </div>
                       )}
                     </div>
@@ -1762,7 +1707,7 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
               className="px-5 py-2 text-xs font-semibold rounded-[4px] bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Check className="w-4 h-4" />
-              <span>{isSaving ? 'Saving...' : effectiveId ? 'Save Package Changes' : 'Publish Tour Package'}</span>
+              <span>{isSaving ? 'Saving...' : effectiveId ? 'Save Package Changes' : 'Create Tour Package'}</span>
             </button>
           </div>
         </div>

@@ -72,7 +72,12 @@ export interface ItineraryDay {
   activities?: string;
   meals?: string;
   accommodation?: string;
-  highlightPhotos?: string[];
+  photos?: GalleryImage[];
+}
+
+export interface GalleryImage {
+  id: string;
+  url: string;
 }
 
 export interface TourFaq {

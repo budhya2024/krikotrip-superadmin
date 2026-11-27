@@ -2,11 +2,12 @@ import React, { useRef, useState } from 'react'
 import { AlertCircle, ChevronLeft, ChevronRight, Loader2, Plus, Trash2 } from 'lucide-react'
 import { uploadAdminImage } from '../../api/media'
 import { useTheme } from '../../context/use-theme'
+import type { GalleryImage } from '../../types'
 
 interface ImageGalleryFieldProps {
   label?: string
-  images: string[]
-  onChange: (images: string[]) => void
+  images: GalleryImage[]
+  onChange: (images: GalleryImage[]) => void
   purpose?: string
   maxImages?: number
   className?: string
@@ -36,7 +37,7 @@ export const ImageGalleryField: React.FC<ImageGalleryFieldProps> = ({
     }
 
     setIsUploading(true)
-    const uploadedUrls: string[] = []
+    const uploaded: GalleryImage[] = []
 
     try {
       for (const file of fileArray) {
@@ -47,9 +48,9 @@ export const ImageGalleryField: React.FC<ImageGalleryFieldProps> = ({
           throw new Error(`SVG images are not supported.`)
         }
         const res = await uploadAdminImage(file, purpose)
-        uploadedUrls.push(res.url)
+        uploaded.push({ id: res.id, url: res.url })
       }
-      onChange([...images, ...uploadedUrls])
+      onChange([...images, ...uploaded])
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Failed to upload images.')
     } finally {
@@ -89,12 +90,12 @@ export const ImageGalleryField: React.FC<ImageGalleryFieldProps> = ({
       )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3">
-        {images.map((url, idx) => (
+        {images.map((image, idx) => (
           <div
-            key={`${url}-${idx}`}
+            key={image.id}
             className="group relative aspect-4/3 rounded-[4px] overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800"
           >
-            <img src={url} alt={`Gallery item ${idx + 1}`} className="w-full h-full object-cover" />
+            <img src={image.url} alt={`Gallery item ${idx + 1}`} className="w-full h-full object-cover" />
 
             <div className="absolute inset-0 bg-slate-950/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-1.5">
               <div className="flex justify-end">
