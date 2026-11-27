@@ -225,7 +225,6 @@ export const HomePageView: React.FC = () => {
   const [destCountry, setDestCountry] = useState('India');
   const [destContinent, setDestContinent] = useState('Asia');
   const [destSummary, setDestSummary] = useState('');
-  const [destActivitiesLabel, setDestActivitiesLabel] = useState('');
   const [destHeroUrl, setDestHeroUrl] = useState('');
   const [destHeroMediaId, setDestHeroMediaId] = useState<string | null>(null);
   const [destIsFeatured, setDestIsFeatured] = useState(false);
@@ -285,7 +284,6 @@ export const HomePageView: React.FC = () => {
         onSuccess: (updated) => {
           toast.success(`Coupon ${updated.code} is now ${updated.isActive ? 'active' : 'inactive'}`);
         },
-        onError: () => toast.error('Failed to update coupon status'),
       },
     );
   };
@@ -342,7 +340,6 @@ export const HomePageView: React.FC = () => {
             toast.success('Offer banner updated successfully');
             setIsOfferModalOpen(false);
           },
-          onError: () => toast.error('Failed to update offer banner'),
         },
       );
     } else {
@@ -351,7 +348,6 @@ export const HomePageView: React.FC = () => {
           toast.success('Offer banner created successfully');
           setIsOfferModalOpen(false);
         },
-        onError: () => toast.error('Failed to create offer banner'),
       });
     }
   };
@@ -370,7 +366,6 @@ export const HomePageView: React.FC = () => {
       ],
       {
         onSuccess: () => toast.success('Offers reordered'),
-        onError: () => toast.error('Failed to reorder offers'),
       },
     );
   };
@@ -427,7 +422,6 @@ export const HomePageView: React.FC = () => {
             toast.success('Video updated successfully');
             setIsVideoModalOpen(false);
           },
-          onError: () => toast.error('Failed to update video'),
         },
       );
     } else {
@@ -436,7 +430,6 @@ export const HomePageView: React.FC = () => {
           toast.success('Video created successfully');
           setIsVideoModalOpen(false);
         },
-        onError: () => toast.error('Failed to create video'),
       });
     }
   };
@@ -455,7 +448,6 @@ export const HomePageView: React.FC = () => {
       ],
       {
         onSuccess: () => toast.success('Videos reordered'),
-        onError: () => toast.error('Failed to reorder videos'),
       },
     );
   };
@@ -468,7 +460,6 @@ export const HomePageView: React.FC = () => {
     setDestCountry('India');
     setDestContinent('Asia');
     setDestSummary('');
-    setDestActivitiesLabel('');
     setDestHeroUrl('');
     setDestHeroMediaId(null);
     setDestIsFeatured(false);
@@ -485,7 +476,6 @@ export const HomePageView: React.FC = () => {
     setDestCountry(dest.country);
     setDestContinent(dest.continent);
     setDestSummary(dest.summary ?? '');
-    setDestActivitiesLabel(dest.activitiesLabel ?? '');
     setDestHeroUrl(dest.heroImageUrl ?? '');
     setDestHeroMediaId(dest.heroMediaId);
     setDestIsFeatured(dest.isFeatured);
@@ -496,7 +486,14 @@ export const HomePageView: React.FC = () => {
 
   const handleSaveDestination = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!destName.trim() || !destRegion.trim()) return;
+    if (!destName.trim() || !destRegion.trim()) {
+      toast.error('Destination name and region are required.');
+      return;
+    }
+    if (!destHeroMediaId) {
+      toast.error('Please upload a hero image for this destination.');
+      return;
+    }
 
     const payload = {
       name: destName.trim(),
@@ -505,7 +502,6 @@ export const HomePageView: React.FC = () => {
       country: destCountry.trim() || 'India',
       continent: destContinent.trim() || 'Asia',
       summary: destSummary.trim() || null,
-      activitiesLabel: destActivitiesLabel.trim() || null,
       heroMediaId: destHeroMediaId,
       isFeatured: destIsFeatured,
       isVendorTerritory: destIsVendorTerritory,
@@ -521,7 +517,6 @@ export const HomePageView: React.FC = () => {
             toast.success('Destination updated successfully');
             setIsDestinationModalOpen(false);
           },
-          onError: () => toast.error('Failed to update destination'),
         },
       );
     } else {
@@ -530,7 +525,6 @@ export const HomePageView: React.FC = () => {
           toast.success('Destination created successfully');
           setIsDestinationModalOpen(false);
         },
-        onError: () => toast.error('Failed to create destination'),
       });
     }
   };
@@ -549,7 +543,6 @@ export const HomePageView: React.FC = () => {
       ],
       {
         onSuccess: () => toast.success('Destinations reordered'),
-        onError: () => toast.error('Failed to reorder destinations'),
       },
     );
   };
@@ -594,7 +587,6 @@ export const HomePageView: React.FC = () => {
             toast.success('Travel theme updated successfully');
             setIsThemeModalOpen(false);
           },
-          onError: () => toast.error('Failed to update theme'),
         },
       );
     } else {
@@ -603,7 +595,6 @@ export const HomePageView: React.FC = () => {
           toast.success('Travel theme created successfully');
           setIsThemeModalOpen(false);
         },
-        onError: () => toast.error('Failed to create theme'),
       });
     }
   };
@@ -622,7 +613,6 @@ export const HomePageView: React.FC = () => {
       ],
       {
         onSuccess: () => toast.success('Travel themes reordered'),
-        onError: () => toast.error('Failed to reorder themes'),
       },
     );
   };
@@ -671,7 +661,6 @@ export const HomePageView: React.FC = () => {
             toast.success('FAQ updated successfully');
             setIsFaqModalOpen(false);
           },
-          onError: () => toast.error('Failed to update FAQ'),
         },
       );
     } else {
@@ -680,7 +669,6 @@ export const HomePageView: React.FC = () => {
           toast.success('FAQ created successfully');
           setIsFaqModalOpen(false);
         },
-        onError: () => toast.error('Failed to create FAQ'),
       });
     }
   };
@@ -699,7 +687,6 @@ export const HomePageView: React.FC = () => {
       ],
       {
         onSuccess: () => toast.success('FAQs reordered'),
-        onError: () => toast.error('Failed to reorder FAQs'),
       },
     );
   };
@@ -709,32 +696,26 @@ export const HomePageView: React.FC = () => {
     if (deleteTarget.type === 'Offer') {
       deleteOfferMutation.mutate(deleteTarget.id, {
         onSuccess: () => toast.success('Offer removed'),
-        onError: () => toast.error('Failed to remove offer'),
       });
     } else if (deleteTarget.type === 'Video') {
       deleteVideoMutation.mutate(deleteTarget.id, {
         onSuccess: () => toast.success('Video removed from slider'),
-        onError: () => toast.error('Failed to remove video'),
       });
     } else if (deleteTarget.type === 'Destination') {
       deleteDestinationMutation.mutate(deleteTarget.id, {
         onSuccess: () => toast.success('Destination deleted'),
-        onError: () => toast.error('Failed to delete destination'),
       });
     } else if (deleteTarget.type === 'Theme') {
       deleteThemeMutation.mutate(deleteTarget.id, {
         onSuccess: () => toast.success('Travel theme deleted'),
-        onError: () => toast.error('Failed to delete theme'),
       });
     } else if (deleteTarget.type === 'FAQ') {
       deleteFaqMutation.mutate(deleteTarget.id, {
         onSuccess: () => toast.success('FAQ deleted'),
-        onError: () => toast.error('Failed to delete FAQ'),
       });
     } else if (deleteTarget.type === 'Coupon') {
       deleteCouponMutation.mutate(deleteTarget.id, {
         onSuccess: () => toast.success('Coupon deleted'),
-        onError: () => toast.error('Failed to delete coupon'),
       });
     }
     setDeleteTarget(null);
@@ -965,7 +946,6 @@ export const HomePageView: React.FC = () => {
                             {
                               onSuccess: () =>
                                 toast.success(`Offer ${offer.isActive ? 'deactivated' : 'activated'}`),
-                              onError: () => toast.error('Failed to toggle offer status'),
                             },
                           )
                         }
@@ -1107,7 +1087,6 @@ export const HomePageView: React.FC = () => {
                             {
                               onSuccess: () =>
                                 toast.success(`Video ${video.isActive ? 'deactivated' : 'activated'}`),
-                              onError: () => toast.error('Failed to toggle video status'),
                             },
                           )
                         }
@@ -1226,11 +1205,6 @@ export const HomePageView: React.FC = () => {
                             Vendor Territory
                           </span>
                         )}
-                        {dest.activitiesLabel && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
-                            {dest.activitiesLabel}
-                          </span>
-                        )}
                       </div>
 
                       <div className="p-2 rounded-[4px] bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 flex items-center justify-between text-xs font-mono text-blue-600 dark:text-blue-400">
@@ -1262,8 +1236,6 @@ export const HomePageView: React.FC = () => {
                                 toast.success(
                                   `Destination ${dest.isActive ? 'deactivated' : 'activated'}`,
                                 ),
-                              onError: () =>
-                                toast.error('Failed to toggle status'),
                             },
                           )
                         }
@@ -1395,7 +1367,6 @@ export const HomePageView: React.FC = () => {
                                 toast.success(
                                   `Theme ${thm.isActive ? 'deactivated' : 'activated'}`,
                                 ),
-                              onError: () => toast.error('Failed to toggle status'),
                             },
                           )
                         }
@@ -1577,7 +1548,6 @@ export const HomePageView: React.FC = () => {
                           {
                             onSuccess: () =>
                               toast.success(`FAQ ${faq.isActive ? 'hidden' : 'live'}`),
-                            onError: () => toast.error('Failed to toggle FAQ status'),
                           },
                         )
                       }
@@ -2320,21 +2290,6 @@ export const HomePageView: React.FC = () => {
                 aspectRatio="4/3"
                 placeholder="Choose Destination Photo or Drag & Drop"
               />
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                  Activities Label
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. 15+ Tours, Trekking & Shikara"
-                  value={destActivitiesLabel}
-                  onChange={(e) => setDestActivitiesLabel(e.target.value)}
-                  className={`w-full p-2.5 text-xs sm:text-sm rounded-[4px] border outline-none ${
-                    theme === 'dark' ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
-                  }`}
-                />
-              </div>
 
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">

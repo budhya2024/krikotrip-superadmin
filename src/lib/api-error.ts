@@ -54,7 +54,7 @@ export const toUserMessage = (error: unknown): string => {
       case 'NOT_FOUND':
         return 'The requested record was not found.'
       case 'CONFLICT':
-        return 'A conflicting change was detected. Please refresh and try again.'
+        return error.message || 'A conflicting change was detected. Please refresh and try again.'
       case 'RATE_LIMITED':
         return 'Too many requests. Please wait a moment and try again.'
       case 'VALIDATION_FAILED':
