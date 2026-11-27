@@ -27,6 +27,7 @@ import type { AgencySettings } from '../../types';
 import { useTheme } from '../../context/use-theme';
 import { useAuth } from '../../auth/use-auth';
 import { authClient, runAuthCall } from '../../lib/auth-client';
+import { toUserMessage } from '../../lib/api-error';
 import { updateAdminProfile } from '../../api/admin';
 import { uploadAdminImage } from '../../api/media';
 import {
@@ -341,8 +342,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       });
       setLoyaltySavedSuccess(true);
       setTimeout(() => setLoyaltySavedSuccess(false), 3000);
-    } catch {
-      setLoyaltyError('Failed to save loyalty settings. Please try again.');
+    } catch (err: unknown) {
+      setLoyaltyError(toUserMessage(err));
     }
   };
 
@@ -374,8 +375,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       }
       setAgencySavedSuccess(true);
       setTimeout(() => setAgencySavedSuccess(false), 3000);
-    } catch {
-      setAgencyError('Failed to save agency settings. Please check your connection and try again.');
+    } catch (err: unknown) {
+      setAgencyError(toUserMessage(err));
     }
   };
 

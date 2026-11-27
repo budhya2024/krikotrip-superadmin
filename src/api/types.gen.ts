@@ -3161,7 +3161,15 @@ export interface paths {
                             icon?: string;
                         }[];
                         loyaltyConfig?: {
-                            [key: string]: unknown;
+                            pointValuePaise: number;
+                            earnPercent: number;
+                            redeemMaxPercentOfOrder: number;
+                            tiers: {
+                                /** @enum {string} */
+                                tier: "silver_explorer" | "gold_explorer" | "platinum_elite";
+                                minLifetimePoints: number;
+                            }[];
+                            signupBonusPoints: number;
                         };
                         reviewConfig?: {
                             autoApproveVerified: boolean;

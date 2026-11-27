@@ -21,8 +21,31 @@ export class ApiError extends Error {
   }
 }
 
+const humanizeField = (field: string): string =>
+  field.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (first) => first.toUpperCase())
+
+const firstFieldError = (details: unknown): string | null => {
+  if (typeof details !== 'object' || details === null || !('fieldErrors' in details)) {
+    return null
+  }
+  const { fieldErrors } = details
+  if (typeof fieldErrors !== 'object' || fieldErrors === null) {
+    return null
+  }
+  for (const [field, messages] of Object.entries(fieldErrors)) {
+    if (Array.isArray(messages) && typeof messages[0] === 'string') {
+      return `${humanizeField(field)}: ${messages[0]}`
+    }
+  }
+  return null
+}
+
 export const toUserMessage = (error: unknown): string => {
   if (error instanceof ApiError) {
+    const fieldMessage = firstFieldError(error.details)
+    if (fieldMessage && (error.code === 'BAD_REQUEST' || error.code === 'VALIDATION_FAILED')) {
+      return fieldMessage
+    }
     switch (error.code) {
       case 'UNAUTHENTICATED':
         return 'Your session has expired. Please sign in again.'
