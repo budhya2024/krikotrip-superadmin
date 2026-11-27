@@ -569,7 +569,19 @@ export const HomePageView: React.FC = () => {
 
   const handleSaveTheme = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!themeName.trim()) return;
+    if (!themeName.trim()) {
+      toast.error('Theme name is required.');
+      return;
+    }
+    if (!themePhotoMediaId) {
+      toast.error('Please upload a cover photo for this theme.');
+      return;
+    }
+    const link = themeLink.trim();
+    if (link && !link.startsWith('/') && !link.startsWith('https://')) {
+      toast.error('Link must be a site path starting with / or an https:// link.');
+      return;
+    }
 
     const payload = {
       name: themeName.trim(),
