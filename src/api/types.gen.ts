@@ -10569,6 +10569,7 @@ export interface paths {
                                 comment: string;
                                 title: string | null;
                                 tripType: ("couple" | "family" | "friends" | "solo") | null;
+                                verifiedBooking: boolean;
                                 createdAt: string;
                             }[];
                         };

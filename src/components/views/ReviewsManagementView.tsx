@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useDeferredValue, useState } from 'react';
+import { toUserMessage } from '../../lib/api-error';
 import {
   Star,
   Search,
@@ -45,8 +46,9 @@ export const ReviewsManagementView: React.FC = () => {
   const { data: packagesRes } = useAdminPackagesQuery({ limit: 100 });
   const packagesList = packagesRes?.data || [];
 
+  const deferredSearch = useDeferredValue(searchQuery.trim());
   const { data: reviewsRes, isLoading } = useAdminReviews({
-    q: searchQuery.trim() || undefined,
+    q: deferredSearch || undefined,
     status: selectedStatusTab !== 'All' ? selectedStatusTab : undefined,
     rating: ratingFilter !== 'All' ? Number(ratingFilter) : undefined,
     destinationId: destinationFilter !== 'All' ? destinationFilter : undefined,
@@ -176,8 +178,8 @@ export const ReviewsManagementView: React.FC = () => {
       setSelectedReviewForDetails(updated);
       setReplyNotice('Official reply saved successfully.');
       setTimeout(() => setReplyNotice(null), 4000);
-    } catch {
-      setReplyNotice('Failed to save reply.');
+    } catch (error: unknown) {
+      setReplyNotice(toUserMessage(error));
     } finally {
       setIsSavingReply(false);
     }
@@ -195,8 +197,8 @@ export const ReviewsManagementView: React.FC = () => {
       setReplyText('');
       setReplyNotice('Reply removed.');
       setTimeout(() => setReplyNotice(null), 3000);
-    } catch {
-      setReplyNotice('Failed to remove reply.');
+    } catch (error: unknown) {
+      setReplyNotice(toUserMessage(error));
     } finally {
       setIsSavingReply(false);
     }
@@ -235,7 +237,7 @@ export const ReviewsManagementView: React.FC = () => {
       setAddShowOnHome(false);
       setIsAddModalOpen(false);
     } catch (err: unknown) {
-      setAddError((err as { message?: string })?.message || 'Failed to create review');
+      setAddError(toUserMessage(err));
     }
   };
 
@@ -1200,14 +1202,16 @@ export const ReviewsManagementView: React.FC = () => {
       <DeleteConfirmModal
         isOpen={Boolean(deleteTargetReview)}
         onClose={() => setDeleteTargetReview(null)}
-        onConfirm={async () => {
-          if (deleteTargetReview) {
-            await deleteMutation.mutateAsync(deleteTargetReview.id);
-            if (selectedReviewForDetails?.id === deleteTargetReview.id) {
-              setSelectedReviewForDetails(null);
-            }
-            setDeleteTargetReview(null);
-          }
+        onConfirm={() => {
+          if (!deleteTargetReview) return;
+          const deletedId = deleteTargetReview.id;
+          deleteMutation.mutate(deletedId, {
+            onSuccess: () => {
+              if (selectedReviewForDetails?.id === deletedId) {
+                setSelectedReviewForDetails(null);
+              }
+            },
+          });
         }}
         itemType="Customer Review"
         itemName={deleteTargetReview ? `${deleteTargetReview.authorName}'s Review` : undefined}

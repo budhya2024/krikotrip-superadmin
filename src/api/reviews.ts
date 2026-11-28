@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { http } from '../lib/http'
 import { queryKeys } from '../lib/query-keys'
 
@@ -82,45 +82,41 @@ export interface ReplyAdminReviewInput {
   reply: string
 }
 
+type ReviewEnvelope = { data: AdminReviewItem }
+
 export const useAdminReviews = (params: ListAdminReviewsParams = {}) => {
   return useQuery({
-    queryKey: queryKeys.reviews.list(params as Record<string, unknown>),
+    queryKey: queryKeys.reviews.list({ ...params }),
     queryFn: async (): Promise<AdminReviewsListResponse> => {
       const query = new URLSearchParams()
       if (params.q) query.set('q', params.q)
-      if (params.destinationId && params.destinationId !== 'All') query.set('destinationId', params.destinationId)
-      if (params.packageId && params.packageId !== 'All') query.set('packageId', params.packageId)
+      if (params.destinationId) query.set('destinationId', params.destinationId)
+      if (params.packageId) query.set('packageId', params.packageId)
       if (params.rating) query.set('rating', String(params.rating))
-      if (params.status && params.status !== ('All' as unknown as AdminReviewStatus)) query.set('status', params.status)
+      if (params.status) query.set('status', params.status)
       if (params.page) query.set('page', String(params.page))
       if (params.limit) query.set('limit', String(params.limit))
 
       const qs = query.toString()
-      const path = `/admin/reviews${qs ? `?${qs}` : ''}`
-      const response = await http.get<AdminReviewsListResponse>(path)
-      return response.data
+      return (await http.get(`/admin/reviews${qs ? `?${qs}` : ''}`)) as AdminReviewsListResponse
     },
   })
 }
 
 export const useAdminReviewDetail = (id: string | null) => {
   return useQuery({
-    queryKey: id ? queryKeys.reviews.detail(id) : ['reviews', 'detail', 'null'],
-    queryFn: async (): Promise<AdminReviewItem> => {
-      const response = await http.get<{ data: AdminReviewItem }>(`/admin/reviews/${id}`)
-      return response.data.data
-    },
-    enabled: Boolean(id),
+    queryKey: queryKeys.reviews.detail(id ?? ''),
+    queryFn: id
+      ? async (): Promise<AdminReviewItem> => ((await http.get(`/admin/reviews/${id}`)) as ReviewEnvelope).data
+      : skipToken,
   })
 }
 
 export const useCreateAdminReview = () => {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (input: CreateAdminReviewInput): Promise<AdminReviewItem> => {
-      const response = await http.post<{ data: AdminReviewItem }>('/admin/reviews', input)
-      return response.data.data
-    },
+    mutationFn: async (input: CreateAdminReviewInput): Promise<AdminReviewItem> =>
+      ((await http.post('/admin/reviews', input)) as ReviewEnvelope).data,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.reviews.all })
       queryClient.invalidateQueries({ queryKey: queryKeys.packages.all })
@@ -131,13 +127,8 @@ export const useCreateAdminReview = () => {
 export const useUpdateAdminReviewStatus = () => {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({
-      id,
-      ...input
-    }: UpdateAdminReviewStatusInput & { id: string }): Promise<AdminReviewItem> => {
-      const response = await http.patch<{ data: AdminReviewItem }>(`/admin/reviews/${id}/status`, input)
-      return response.data.data
-    },
+    mutationFn: async ({ id, ...input }: UpdateAdminReviewStatusInput & { id: string }): Promise<AdminReviewItem> =>
+      ((await http.patch(`/admin/reviews/${id}/status`, input)) as ReviewEnvelope).data,
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.reviews.all })
       queryClient.invalidateQueries({ queryKey: queryKeys.reviews.detail(variables.id) })
@@ -149,13 +140,8 @@ export const useUpdateAdminReviewStatus = () => {
 export const useReplyAdminReview = () => {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({
-      id,
-      reply,
-    }: ReplyAdminReviewInput & { id: string }): Promise<AdminReviewItem> => {
-      const response = await http.put<{ data: AdminReviewItem }>(`/admin/reviews/${id}/reply`, { reply })
-      return response.data.data
-    },
+    mutationFn: async ({ id, reply }: ReplyAdminReviewInput & { id: string }): Promise<AdminReviewItem> =>
+      ((await http.put(`/admin/reviews/${id}/reply`, { reply })) as ReviewEnvelope).data,
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.reviews.all })
       queryClient.invalidateQueries({ queryKey: queryKeys.reviews.detail(variables.id) })
@@ -166,9 +152,8 @@ export const useReplyAdminReview = () => {
 export const useDeleteAdminReview = () => {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (id: string): Promise<{ success: boolean }> => {
-      const response = await http.delete<{ success: boolean }>(`/admin/reviews/${id}`)
-      return response.data
+    mutationFn: async (id: string): Promise<void> => {
+      await http.delete(`/admin/reviews/${id}`)
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.reviews.all })
