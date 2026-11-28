@@ -2999,6 +2999,7 @@ export interface paths {
                                 loyaltyDisplay: {
                                     pointValuePaise: number;
                                     earnPercent: number;
+                                    redeemMaxPercentOfOrder: number;
                                 };
                             };
                         };
@@ -9509,6 +9510,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         customerName: string;
+                        customerEmail?: string | null;
                         /** @default +91 */
                         phoneCountryCode: string;
                         phone: string;

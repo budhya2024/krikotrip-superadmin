@@ -141,7 +141,6 @@ export interface UpdateEnquiryTripDetailsInput {
   pickupPoint?: string | null
   travelDate?: string | null
   travellers?: number
-  assignedVendorId?: string | null
   adminNotes?: string | null
 }
 
@@ -208,7 +207,6 @@ export async function updateAdminEnquiryTripDetails(
     pickupPoint: input.pickupPoint,
     travelDate: input.travelDate,
     travellers: input.travellers,
-    assignedVendorId: input.assignedVendorId,
     adminNotes: input.adminNotes,
   })) as unknown as AdminEnquiryDetailResponse
   return res.data

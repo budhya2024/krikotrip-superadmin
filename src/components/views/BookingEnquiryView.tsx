@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { toUserMessage } from '../../lib/api-error';
+import { formatInr } from '../../lib/format';
 import {
   Search,
   Eye,
@@ -253,11 +255,12 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
         q: debouncedSearch || undefined,
         status: statusFilter !== 'all' ? statusFilter : undefined,
         source: sourceFilter !== 'all' ? sourceFilter : undefined,
+        destinationId: destinationFilter !== 'All' ? destinationFilter : undefined,
       });
       setFeedbackMessage('CSV export downloaded successfully!');
       setTimeout(() => setFeedbackMessage(null), 3000);
-    } catch {
-      setFeedbackMessage('Failed to export CSV. Please try again.');
+    } catch (error: unknown) {
+      setFeedbackMessage(toUserMessage(error));
       setTimeout(() => setFeedbackMessage(null), 3000);
     } finally {
       setIsExporting(false);
@@ -266,13 +269,11 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
 
   const openPricingModal = (enq: AdminEnquiryListItem | AdminEnquiryDetail) => {
     setPricingEnquiry(enq);
-    const initialBase = (enq.baseCostPaise ?? 400000) / 100;
+    const initialBase = (enq.baseCostPaise ?? 0) / 100;
     const initialMarkup = enq.markupPercent ?? 15;
     const initialTax = enq.taxPercent ?? 5;
     const prefillDiscount =
-      enq.discountPaise > 0
-        ? enq.discountPaise / 100
-        : (enq.couponDiscountPaise + enq.loyaltyDiscountPaise) / 100;
+      Math.max(enq.discountPaise, enq.couponDiscountPaise + enq.loyaltyDiscountPaise) / 100;
 
     setBaseCost(initialBase);
     setMarkupPercent(initialMarkup);
@@ -302,8 +303,8 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
       setPricingEnquiry(null);
       setFeedbackMessage('Pricing quote saved successfully!');
       setTimeout(() => setFeedbackMessage(null), 3000);
-    } catch {
-      setFeedbackMessage('Failed to save pricing. Please check values.');
+    } catch (error: unknown) {
+      setFeedbackMessage(toUserMessage(error));
       setTimeout(() => setFeedbackMessage(null), 3000);
     }
   };
@@ -326,8 +327,8 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
       });
       setFeedbackMessage(`Status updated to ${status}!`);
       setTimeout(() => setFeedbackMessage(null), 3000);
-    } catch {
-      setFeedbackMessage('Failed to update enquiry status.');
+    } catch (error: unknown) {
+      setFeedbackMessage(toUserMessage(error));
       setTimeout(() => setFeedbackMessage(null), 3000);
     }
   };
@@ -349,8 +350,8 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
       setCancelReason('');
       setFeedbackMessage('Enquiry has been cancelled and reservations released.');
       setTimeout(() => setFeedbackMessage(null), 3000);
-    } catch {
-      setCancelError('Failed to cancel enquiry. Please try again.');
+    } catch (error: unknown) {
+      setCancelError(toUserMessage(error));
     }
   };
 
@@ -364,12 +365,11 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
         pickupPoint: tripForm.pickupPoint || null,
         travelDate: tripForm.travelDate || null,
         travellers: tripForm.travellers,
-        assignedVendorId: tripForm.assignedVendorId || null,
       });
       setFeedbackMessage('Trip details updated successfully!');
       setTimeout(() => setFeedbackMessage(null), 3000);
-    } catch {
-      setFeedbackMessage('Failed to update trip details.');
+    } catch (error: unknown) {
+      setFeedbackMessage(toUserMessage(error));
       setTimeout(() => setFeedbackMessage(null), 3000);
     }
   };
@@ -385,8 +385,8 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
       });
       setFeedbackMessage('Payment records updated successfully!');
       setTimeout(() => setFeedbackMessage(null), 3000);
-    } catch {
-      setFeedbackMessage('Failed to update payment records.');
+    } catch (error: unknown) {
+      setFeedbackMessage(toUserMessage(error));
       setTimeout(() => setFeedbackMessage(null), 3000);
     }
   };
@@ -403,8 +403,8 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
       });
       setFeedbackMessage('Vendor partner assignment updated successfully!');
       setTimeout(() => setFeedbackMessage(null), 3000);
-    } catch {
-      setVendorActionError('Failed to assign vendor partner.');
+    } catch (error: unknown) {
+      setVendorActionError(toUserMessage(error));
     }
   };
 
@@ -425,8 +425,8 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
           : 'Lead declined by partner vendor.'
       );
       setTimeout(() => setFeedbackMessage(null), 3000);
-    } catch {
-      setVendorActionError('Failed to record partner lead response.');
+    } catch (error: unknown) {
+      setVendorActionError(toUserMessage(error));
     }
   };
 
@@ -444,8 +444,8 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
       setFeedbackMessage('Vendor tour feedback recorded successfully!');
       setTimeout(() => setFeedbackMessage(null), 3000);
       setTourFeedbackText('');
-    } catch {
-      setVendorActionError('Failed to record tour feedback.');
+    } catch (error: unknown) {
+      setVendorActionError(toUserMessage(error));
     }
   };
 
@@ -458,8 +458,8 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
       });
       setFeedbackMessage('Internal admin notes saved!');
       setTimeout(() => setFeedbackMessage(null), 3000);
-    } catch {
-      setFeedbackMessage('Failed to save notes.');
+    } catch (error: unknown) {
+      setFeedbackMessage(toUserMessage(error));
       setTimeout(() => setFeedbackMessage(null), 3000);
     }
   };
@@ -474,8 +474,8 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
       setDeleteTargetEnquiry(null);
       setFeedbackMessage('Enquiry record deleted.');
       setTimeout(() => setFeedbackMessage(null), 3000);
-    } catch {
-      setFeedbackMessage('Failed to delete enquiry.');
+    } catch (error: unknown) {
+      setFeedbackMessage(toUserMessage(error));
       setTimeout(() => setFeedbackMessage(null), 3000);
     }
   };
@@ -1786,7 +1786,11 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
                     onChange={(e) => setDiscountAmount(Math.max(0, parseFloat(e.target.value) || 0))}
                     className="w-full px-3 py-2 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
                   />
-                  <span className="text-[10px] text-slate-400 mt-0.5 block">Prefilled from coupon + loyalty</span>
+                  <span className="text-[10px] text-slate-400 mt-0.5 block">
+                    {pricingEnquiry && pricingEnquiry.couponDiscountPaise + pricingEnquiry.loyaltyDiscountPaise > 0
+                      ? `At least ${formatInr(pricingEnquiry.couponDiscountPaise + pricingEnquiry.loyaltyDiscountPaise)} (customer's coupon + loyalty savings)`
+                      : 'Optional extra discount'}
+                  </span>
                 </div>
               </div>
 
