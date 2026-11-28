@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useDeferredValue, useState } from 'react'
 import {
   UploadCloud,
   MapPin,
@@ -11,6 +11,8 @@ import {
   EyeOff,
   Loader2,
   Search,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react'
 import { useTheme } from '../../context/use-theme'
 import { DeleteConfirmModal } from '../common/DeleteConfirmModal'
@@ -28,6 +30,9 @@ import {
   type AdminGalleryCategory,
   type AdminGalleryItem,
 } from '../../api/gallery'
+import { toUserMessage } from '../../lib/api-error'
+
+const PHOTOS_PER_PAGE = 24
 
 export const GalleryView: React.FC = () => {
   const { theme } = useTheme()
@@ -35,16 +40,31 @@ export const GalleryView: React.FC = () => {
   const { data: categories = [], isLoading: isLoadingCategories } = useGalleryCategoriesQuery()
   const [selectedCategorySlug, setSelectedCategorySlug] = useState<string>('all')
   const [searchQuery, setSearchQuery] = useState('')
+  const [page, setPage] = useState(1)
+  const deferredSearch = useDeferredValue(searchQuery.trim())
 
   const activeCategory = categories.find((c) => c.slug === selectedCategorySlug)
 
   const { data: galleryResult, isLoading: isLoadingPhotos } = useGalleryItemsQuery({
     categoryId: activeCategory?.id,
-    q: searchQuery.trim() || undefined,
-    limit: 100,
+    q: deferredSearch || undefined,
+    page,
+    limit: PHOTOS_PER_PAGE,
   })
 
   const photos = galleryResult?.data ?? []
+  const totalPhotos = galleryResult?.meta.total ?? 0
+  const totalPages = Math.max(1, galleryResult?.meta.totalPages ?? 1)
+
+  const selectCategory = (slug: string) => {
+    setSelectedCategorySlug(slug)
+    setPage(1)
+  }
+
+  const changeSearch = (value: string) => {
+    setSearchQuery(value)
+    setPage(1)
+  }
 
   const createItemMutation = useCreateGalleryItemMutation()
   const updateItemMutation = useUpdateGalleryItemMutation()
@@ -144,8 +164,7 @@ export const GalleryView: React.FC = () => {
       }
       setIsUploadOpen(false)
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to save photo'
-      setPhotoError(msg)
+      setPhotoError(toUserMessage(err))
     }
   }
 
@@ -177,8 +196,7 @@ export const GalleryView: React.FC = () => {
       setCategoryName('')
       setCategoryDisplayOrder(0)
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to save category'
-      setCategoryError(msg)
+      setCategoryError(toUserMessage(err))
     }
   }
 
@@ -187,10 +205,8 @@ export const GalleryView: React.FC = () => {
     setCategoryError(null)
     try {
       await deleteCategoryMutation.mutateAsync(deleteTargetCategory.id)
-      setDeleteTargetCategory(null)
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Cannot delete category with associated photos'
-      setCategoryError(msg)
+      setCategoryError(toUserMessage(err))
     }
   }
 
@@ -204,7 +220,7 @@ export const GalleryView: React.FC = () => {
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
           <button
             type="button"
-            onClick={() => setSelectedCategorySlug('all')}
+            onClick={() => selectCategory('all')}
             className={`px-3.5 py-1.5 rounded-[4px] text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
               selectedCategorySlug === 'all'
                 ? 'bg-blue-600 text-white'
@@ -219,7 +235,7 @@ export const GalleryView: React.FC = () => {
             <button
               key={cat.id}
               type="button"
-              onClick={() => setSelectedCategorySlug(cat.slug)}
+              onClick={() => selectCategory(cat.slug)}
               className={`px-3.5 py-1.5 rounded-[4px] text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                 selectedCategorySlug === cat.slug
                   ? 'bg-blue-600 text-white'
@@ -262,13 +278,15 @@ export const GalleryView: React.FC = () => {
               type="text"
               placeholder="Search title, location..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => changeSearch(e.target.value)}
+              aria-label="Search photos"
               className="bg-transparent outline-none text-sm w-36 sm:w-48 placeholder-slate-400"
             />
             {searchQuery && (
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
+                onClick={() => changeSearch('')}
+                aria-label="Clear search"
                 className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
               >
                 <X className="w-3.5 h-3.5" />
@@ -303,7 +321,11 @@ export const GalleryView: React.FC = () => {
         >
           <UploadCloud className="w-12 h-12 mx-auto mb-3 opacity-40" />
           <h3 className="text-base font-semibold text-slate-700 dark:text-slate-300">No photos found</h3>
-          <p className="text-xs mt-1">Upload a photo to get started with KrikoTrip gallery.</p>
+          <p className="text-xs mt-1">
+            {deferredSearch || activeCategory
+              ? 'Try a different search or category.'
+              : 'Upload a photo to get started with KrikoTrip gallery.'}
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -402,6 +424,36 @@ export const GalleryView: React.FC = () => {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {photos.length > 0 && (
+        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <span>
+            {totalPhotos} photo{totalPhotos === 1 ? '' : 's'} · Page {page} of {totalPages}
+          </span>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                disabled={page <= 1}
+                aria-label="Previous page"
+                className="p-1.5 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                disabled={page >= totalPages}
+                aria-label="Next page"
+                className="p-1.5 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -714,10 +766,15 @@ export const GalleryView: React.FC = () => {
       <DeleteConfirmModal
         isOpen={!!deleteTargetImage}
         onClose={() => setDeleteTargetImage(null)}
-        onConfirm={async () => {
+        onConfirm={() => {
           if (deleteTargetImage) {
-            await deleteItemMutation.mutateAsync(deleteTargetImage.id)
-            setDeleteTargetImage(null)
+            deleteItemMutation.mutate(deleteTargetImage.id, {
+              onSuccess: () => {
+                if (photos.length === 1 && page > 1) {
+                  setPage(page - 1)
+                }
+              },
+            })
           }
         }}
         itemType="Gallery Photo"

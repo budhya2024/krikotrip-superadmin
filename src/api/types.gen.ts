@@ -5067,22 +5067,6 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Cannot delete category with associated items */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
                 /** @description Unauthorized */
                 401: {
                     headers: {
@@ -5101,6 +5085,22 @@ export interface paths {
                 };
                 /** @description Gallery category not found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                                requestId?: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Category still has photos */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
