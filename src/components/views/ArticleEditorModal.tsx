@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import type { BlogPost } from '../../types';
 import { useTheme } from '../../context/use-theme';
+import { toUserMessage } from '../../lib/api-error';
 import { getDestinationBadgeStyle } from '../../lib/destinations';
 import { ImageUploadField } from '../common/ImageUploadField';
 import {
@@ -40,22 +41,18 @@ export interface SavedArticlePayload extends BlogPost {
   authorAvatarMediaId?: string | null;
   categoryId?: string;
   destinationId?: string | null;
+  publishedAt?: string | null;
 }
 
 interface ArticleEditorModalProps {
   isOpen: boolean;
   onClose: () => void;
   article: BlogPost | null;
-  onSave: (article: SavedArticlePayload) => void;
+  onSave: (article: SavedArticlePayload) => Promise<void>;
 }
 
 const DEFAULT_AUTHOR_AVATAR =
   'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80';
-const DEFAULT_COVER_IMAGE =
-  'https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=800&q=80';
-const NEW_ARTICLE_CONTENT =
-  '## Introduction to the Journey\n\nKashmir, rightfully crowned Paradise on Earth, welcomes travelers with emerald valleys, snow-dusted Himalayan peaks, and serene mirror-calm waters.\n\n### Key Highlights\n- Traditional Shikara ride at sunrise on Dal Lake\n- Gondola cable car ride in Gulmarg reaching 14,000 feet\n- Walk through Shalimar & Nishat Mughal Gardens\n- Savoring hot Kashmiri Kahwa with crushed almonds\n\n### Essential Travel Tips\n1. Pre-book your tourist vehicles and houseboats in advance.\n2. Keep government photo IDs handy for inner-line check posts.\n3. Pack warm woolen layers, even in early spring.\n\n> "He who has not seen Kashmir has lived in vain." — Ancient Persian proverb\n\nBook your guided packages on [KrikoTrip Tour Packages](https://krikotrip.com/tours) for the safest Himalayan experience.';
-
 const generateSlug = (text: string): string =>
   text
     .toLowerCase()
@@ -70,12 +67,10 @@ interface ArticleFormState {
   author: string;
   authorAvatar: string;
   authorAvatarMediaId: string | null;
-  category: string;
   categoryId: string;
-  destination: string;
   destinationId: string | null;
   status: BlogPost['status'];
-  readTime: string;
+  publishAt: string;
   coverImage: string;
   coverMediaId: string;
   coverImageAlt: string;
@@ -91,49 +86,52 @@ interface ArticleFormState {
 const NEW_ARTICLE_FORM: ArticleFormState = {
   title: '',
   slug: '',
-  author: 'KrikoTrip Super Admin',
+  author: 'KrikoTrip Team',
   authorAvatar: DEFAULT_AUTHOR_AVATAR,
   authorAvatarMediaId: null,
-  category: 'Travel Guide',
   categoryId: '',
-  destination: 'Kashmir',
   destinationId: null,
-  status: 'Published',
-  readTime: '5 min read',
-  coverImage: DEFAULT_COVER_IMAGE,
+  status: 'Draft',
+  publishAt: '',
+  coverImage: '',
   coverMediaId: '',
-  coverImageAlt: 'Scenic travel destination view',
+  coverImageAlt: '',
   excerpt: '',
-  content: NEW_ARTICLE_CONTENT,
-  tags: ['#Kashmir', '#TravelGuide', '#Honeymoon', '#HimalayanTrek'],
+  content: '',
+  tags: [],
   seoTitle: '',
   metaDescription: '',
   canonicalUrl: '',
-  focusKeywords: ['travel guide', 'tour packages', 'kashmir trip'],
+  focusKeywords: [],
+};
+
+const toDateTimeLocalValue = (isoDate: string | null): string => {
+  if (!isoDate) return '';
+  const date = new Date(isoDate);
+  const offsetMs = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16);
 };
 
 const buildArticleForm = (article: BlogPost): ArticleFormState => ({
   title: article.title || '',
   slug: article.slug || generateSlug(article.title || ''),
-  author: article.author || 'Admin',
+  author: article.author || 'KrikoTrip Team',
   authorAvatar: article.authorAvatar || DEFAULT_AUTHOR_AVATAR,
   authorAvatarMediaId: null,
-  category: article.category || 'Travel Guide',
   categoryId: '',
-  destination: article.destination || 'Kashmir',
   destinationId: null,
-  status: article.status || 'Published',
-  readTime: article.readTime || '5 min read',
-  coverImage: article.coverImage || DEFAULT_COVER_IMAGE,
+  status: article.status || 'Draft',
+  publishAt: '',
+  coverImage: article.coverImage || '',
   coverMediaId: '',
   coverImageAlt: article.coverImageAlt || '',
   excerpt: article.excerpt || '',
   content: article.content || '',
-  tags: article.tags || ['#Travel', '#Holiday'],
-  seoTitle: article.seoTitle || article.title || '',
-  metaDescription: article.metaDescription || article.excerpt || '',
-  canonicalUrl: article.canonicalUrl || `https://krikotrip.com/blog/${article.slug || ''}`,
-  focusKeywords: article.focusKeywords || ['travel guide', 'krikotrip holiday'],
+  tags: article.tags || [],
+  seoTitle: article.seoTitle || '',
+  metaDescription: article.metaDescription || '',
+  canonicalUrl: article.canonicalUrl || '',
+  focusKeywords: article.focusKeywords || [],
 });
 
 const applyArticleDetail = (form: ArticleFormState, detail: AdminBlogDetail): ArticleFormState => ({
@@ -141,10 +139,9 @@ const applyArticleDetail = (form: ArticleFormState, detail: AdminBlogDetail): Ar
   content: detail.contentMarkdown || form.content,
   coverMediaId: detail.coverMediaId || form.coverMediaId,
   authorAvatarMediaId: detail.authorAvatarMediaId || form.authorAvatarMediaId,
-  category: detail.category?.id ? detail.category.name : form.category,
   categoryId: detail.category?.id || form.categoryId,
-  destination: detail.destination?.id ? detail.destination.name : form.destination,
   destinationId: detail.destination?.id || form.destinationId,
+  publishAt: toDateTimeLocalValue(detail.publishedAt),
 });
 
 const buildInitialForm = (
@@ -160,7 +157,7 @@ interface ArticleEditorFormProps {
   article: BlogPost | null;
   detail: AdminBlogDetail | undefined;
   onClose: () => void;
-  onSave: (article: SavedArticlePayload) => void;
+  onSave: (article: SavedArticlePayload) => Promise<void>;
 }
 
 const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
@@ -183,12 +180,15 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
   const [slug, setSlug] = useState(initialForm.slug);
   const [author, setAuthor] = useState(initialForm.author);
   const { authorAvatar, authorAvatarMediaId } = initialForm;
-  const [category, setCategory] = useState(initialForm.category);
-  const [categoryId, setCategoryId] = useState(initialForm.categoryId);
-  const [destination, setDestination] = useState<string>(initialForm.destination);
+  const [selectedCategoryId, setSelectedCategoryId] = useState(initialForm.categoryId);
   const [destinationId, setDestinationId] = useState<string | null>(initialForm.destinationId);
   const [status, setStatus] = useState<BlogPost['status']>(initialForm.status);
-  const [readTime, setReadTime] = useState(initialForm.readTime);
+  const [publishAt, setPublishAt] = useState(initialForm.publishAt);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const categoryId = selectedCategoryId || adminCategories?.[0]?.id || '';
+  const category = adminCategories?.find((c) => c.id === categoryId)?.name ?? '';
+  const destination = destinationsData?.find((d) => d.id === destinationId)?.name ?? '';
   const [coverImage, setCoverImage] = useState(initialForm.coverImage);
   const [coverMediaId, setCoverMediaId] = useState<string>(initialForm.coverMediaId);
   const [coverImageAlt, setCoverImageAlt] = useState(initialForm.coverImageAlt);
@@ -359,97 +359,75 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
     setIsLinkModalOpen(false);
   };
 
-  const presetPhotos = [
-    {
-      name: 'Kashmir Shikara',
-      url: 'https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      name: 'Andaman Beach',
-      url: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      name: 'Kerala Houseboat',
-      url: 'https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      name: 'Sundarban Mangrove',
-      url: 'https://images.unsplash.com/photo-1561731216-c3a4d99437d5?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      name: 'Gangtok Mountains',
-      url: 'https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?auto=format&fit=crop&w=800&q=80',
-    },
-  ];
+  const suggestedTags = (destinationsData ?? [])
+    .slice(0, 14)
+    .map((d) => `#${d.name.replace(/[^A-Za-z0-9]/g, '')}`);
 
-  const popularSuggestedTags = [
-    '#Kashmir',
-    '#Andaman',
-    '#Kerala',
-    '#Sundarban',
-    '#Gangtok',
-    '#Houseboat',
-    '#ScubaDiving',
-    '#HimalayanTrek',
-    '#Honeymoon',
-    '#FamilyHoliday',
-    '#TravelTips',
-    '#BudgetTravel',
-    '#SoloTravel',
-    '#LuxuryResorts',
-  ];
+  const findFormError = (now: number): string | null => {
+    if (!title.trim()) return 'Title is required';
+    if (!excerpt.trim()) return 'Short excerpt is required';
+    if (!content.trim()) return 'Article content is required';
+    if (!categoryId) return 'Create a blog category first, then choose it for this article';
+    if (!coverMediaId) return 'Upload a cover photo';
+    if (status === 'Scheduled' && !publishAt) return 'Choose a publish date and time for a scheduled article';
+    if (status === 'Scheduled' && new Date(publishAt).getTime() <= now) {
+      return 'A scheduled publish time must be in the future';
+    }
+    return null;
+  };
 
-  const categories = [
-    'Travel Guide',
-    'Adventure',
-    'Luxury',
-    'Culture & Food',
-    'Itinerary',
-    'Tips & Tricks',
-    'Honeymoon',
-  ];
+  const resolvePublishedAt = (now: number): string | null | undefined => {
+    if (status === 'Scheduled') return new Date(publishAt).toISOString();
+    if (status !== 'Published') return undefined;
+    const existingPublishedAt = detail?.publishedAt ? new Date(detail.publishedAt) : null;
+    return existingPublishedAt && existingPublishedAt.getTime() <= now
+      ? undefined
+      : new Date(now).toISOString();
+  };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    const now = new Date().getTime();
+    const validationError = findFormError(now);
+    setFormError(validationError);
+    if (validationError) return;
 
     const finalSlug = slug.trim() || generateSlug(title);
-
-    const matchedCat = adminCategories?.find((c) => c.name.toLowerCase() === category.toLowerCase() || c.id === categoryId);
-    const finalCategoryId = matchedCat?.id || categoryId || adminCategories?.[0]?.id || '';
-
-    const matchedDest = destinationsData?.find((d) => d.name.toLowerCase() === destination.toLowerCase() || d.id === destinationId);
-    const finalDestinationId = matchedDest?.id || destinationId || null;
-
     const savedArticle: SavedArticlePayload = {
-      id: article?.id || `blog-${Date.now()}`,
+      id: article?.id || '',
       title: title.trim(),
       slug: finalSlug,
-      author: author.trim() || 'Admin',
+      author: author.trim() || 'KrikoTrip Team',
       authorAvatar,
       category,
       destination,
-      publishedDate: article?.publishedDate || 'Today',
+      publishedDate: article?.publishedDate || '',
       views: article?.views || 0,
-      readTime: readTime || '5 min read',
       status,
       coverImage: coverImage.trim(),
-      coverImageAlt: coverImageAlt.trim() || title,
-      excerpt: excerpt.trim() || title,
+      coverImageAlt: coverImageAlt.trim() || title.trim(),
+      excerpt: excerpt.trim(),
       content: content.trim(),
-      tags: tags.length > 0 ? tags : ['#TravelGuide'],
-      seoTitle: seoTitle.trim() || `${title} | KrikoTrip`,
-      metaDescription: metaDescription.trim() || excerpt || title,
-      canonicalUrl: canonicalUrl.trim() || `https://krikotrip.com/blog/${finalSlug}`,
-      focusKeywords: focusKeywords.length > 0 ? focusKeywords : ['travel guide'],
-      coverMediaId: coverMediaId || detail?.coverMediaId || undefined,
+      tags,
+      seoTitle: seoTitle.trim(),
+      metaDescription: metaDescription.trim(),
+      canonicalUrl: canonicalUrl.trim(),
+      focusKeywords,
+      coverMediaId,
       authorAvatarMediaId,
-      categoryId: finalCategoryId,
-      destinationId: finalDestinationId,
+      categoryId,
+      destinationId,
+      publishedAt: resolvePublishedAt(now),
     };
 
-    onSave(savedArticle);
-    onClose();
+    setIsSaving(true);
+    try {
+      await onSave(savedArticle);
+    } catch (saveError: unknown) {
+      setFormError(toUserMessage(saveError));
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const parseInlineMarkdown = (text: string): React.ReactNode => {
@@ -637,6 +615,7 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
   };
 
   const wordCount = content.split(/\s+/).filter(Boolean).length;
+  const readTime = `${Math.max(1, Math.ceil(wordCount / 200))} min read`;
   const charCount = content.length;
 
   return (
@@ -655,13 +634,15 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
           <span className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300">
             {article ? `Edit Article: ${article.title}` : 'Write New Travel Article'}
           </span>
-          <span
-            className={`text-xs px-2 py-0.5 rounded-[4px] font-semibold border ${getDestinationBadgeStyle(
-              destination
-            )}`}
-          >
-            {destination}
-          </span>
+          {destination && (
+            <span
+              className={`text-xs px-2 py-0.5 rounded-[4px] font-semibold border ${getDestinationBadgeStyle(
+                destination
+              )}`}
+            >
+              {destination}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -679,6 +660,15 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
             <option value="Draft">○ Draft</option>
             <option value="Scheduled">⏰ Scheduled</option>
           </select>
+          {status === 'Scheduled' && (
+            <input
+              type="datetime-local"
+              aria-label="Publish date and time"
+              value={publishAt}
+              onChange={(e) => setPublishAt(e.target.value)}
+              className="text-xs px-2 py-1.5 rounded-[4px] border border-purple-300 dark:border-purple-800 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none"
+            />
+          )}
 
           <button
             type="button"
@@ -689,14 +679,24 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
           </button>
           <button
             type="button"
-            onClick={handleSubmit}
-            className="px-5 py-1.5 text-xs font-semibold rounded-[4px] bg-blue-600 hover:bg-blue-700 text-white shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+            onClick={(e) => void handleSubmit(e)}
+            disabled={isSaving}
+            className="px-5 py-1.5 text-xs font-semibold rounded-[4px] bg-blue-600 hover:bg-blue-700 text-white shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
           >
             <Check className="w-4 h-4" />
-            <span>{article ? 'Save Changes' : 'Publish Article'}</span>
+            <span>{article ? 'Save Changes' : status === 'Published' ? 'Publish Article' : 'Save Article'}</span>
           </button>
         </div>
       </div>
+
+      {formError && (
+        <div
+          role="alert"
+          className="p-3 rounded-[4px] bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-semibold"
+        >
+          {formError}
+        </div>
+      )}
 
       <div
         className={`w-full rounded-[4px] border shadow-xs overflow-hidden ${theme === 'dark' ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
@@ -810,7 +810,7 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
                   </label>
                   <div className="flex items-center">
                     <span className="px-3 py-2 text-xs font-medium bg-slate-100 dark:bg-slate-800 border border-r-0 border-slate-200 dark:border-slate-700 rounded-l-[4px] text-slate-500 select-none truncate">
-                      krikotrip.com/blog/
+                      krikotrip.com/blogs/
                     </span>
                     <input
                       type="text"
@@ -1010,22 +1010,6 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
                         : 'bg-white border-slate-200 text-slate-900'
                         }`}
                     />
-                    <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                      <span className="text-[10px] text-slate-400">Quick Presets:</span>
-                      {presetPhotos.map((p) => (
-                        <button
-                          key={p.name}
-                          type="button"
-                          onClick={() => {
-                            setCoverImage(p.url);
-                            setCoverImageAlt(p.name);
-                          }}
-                          className="px-2 py-0.5 rounded-[4px] bg-slate-200 dark:bg-slate-700 text-[10px] font-semibold hover:bg-blue-100 dark:hover:bg-blue-900 cursor-pointer"
-                        >
-                          {p.name}
-                        </button>
-                      ))}
-                    </div>
                   </div>
                 </div>
               </div>
@@ -1066,29 +1050,19 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
                       Article Category
                     </label>
                     <select
-                      value={category}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setCategory(val);
-                        const found = adminCategories?.find((c) => c.name === val);
-                        if (found) setCategoryId(found.id);
-                      }}
+                      value={categoryId}
+                      onChange={(e) => setSelectedCategoryId(e.target.value)}
                       className={`w-full px-2.5 py-1.5 text-xs font-semibold rounded-[4px] border outline-none cursor-pointer ${theme === 'dark'
                         ? 'bg-slate-800 border-slate-700 text-white'
                         : 'bg-white border-slate-200 text-slate-900'
                         }`}
                     >
-                      {adminCategories && adminCategories.length > 0
-                        ? adminCategories.map((c) => (
-                            <option key={c.id} value={c.name}>
-                              {c.name}
-                            </option>
-                          ))
-                        : categories.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
+                      {(adminCategories ?? []).length === 0 && <option value="">No categories yet</option>}
+                      {(adminCategories ?? []).map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -1097,41 +1071,22 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
                       Target Destination Territory
                     </label>
                     <select
-                      value={destination}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setDestination(val);
-                        const found = destinationsData?.find((d) => d.name === val);
-                        if (found) setDestinationId(found.id);
-                      }}
+                      value={destinationId ?? ''}
+                      onChange={(e) => setDestinationId(e.target.value || null)}
                       className={`w-full px-2.5 py-1.5 text-xs font-semibold rounded-[4px] border outline-none cursor-pointer ${theme === 'dark'
                         ? 'bg-slate-800 border-slate-700 text-white'
                         : 'bg-white border-slate-200 text-slate-900'
                         }`}
                     >
+                      <option value="">No specific destination</option>
                       {(destinationsData ?? []).map((d) => (
-                        <option key={d.id} value={d.name}>
+                        <option key={d.id} value={d.id}>
                           {d.name} Territory
                         </option>
                       ))}
                     </select>
                   </div>
 
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                      Estimated Reading Time
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. 5 min read"
-                      value={readTime}
-                      onChange={(e) => setReadTime(e.target.value)}
-                      className={`w-full px-2.5 py-1.5 text-xs rounded-[4px] border outline-none ${theme === 'dark'
-                        ? 'bg-slate-800 border-slate-700 text-white'
-                        : 'bg-white border-slate-200 text-slate-900'
-                        }`}
-                    />
-                  </div>
                 </div>
 
                 <div
@@ -1203,7 +1158,7 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
                       Quick Suggested Tags:
                     </span>
                     <div className="flex items-center gap-1 flex-wrap">
-                      {popularSuggestedTags.map((pt) => {
+                      {suggestedTags.map((pt) => {
                         const isAdded = tags.includes(pt);
                         return (
                           <button
@@ -1246,7 +1201,7 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
                   <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 mb-1">
                     <Globe className="w-3.5 h-3.5 text-blue-500" />
                     <span className="font-mono text-[11px] truncate">
-                      {canonicalUrl || `https://krikotrip.com/blog/${slug || 'article-slug'}`}
+                      {canonicalUrl || `https://krikotrip.com/blogs/${slug || 'article-slug'}`}
                     </span>
                   </div>
                   <h3 className="text-base sm:text-lg font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer truncate">
@@ -1315,7 +1270,7 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
                   </label>
                   <input
                     type="url"
-                    placeholder={`https://krikotrip.com/blog/${slug || ''}`}
+                    placeholder={`https://krikotrip.com/blogs/${slug || ''}`}
                     value={canonicalUrl}
                     onChange={(e) => setCanonicalUrl(e.target.value)}
                     className={`w-full px-3 py-2 text-xs font-mono rounded-[4px] border outline-none ${theme === 'dark'
@@ -1388,13 +1343,15 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
                 <span className="px-2.5 py-0.5 rounded-[4px] text-xs font-semibold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
                   {category}
                 </span>
-                <span
-                  className={`px-2.5 py-0.5 rounded-[4px] text-xs font-semibold border ${getDestinationBadgeStyle(
-                    destination
-                  )}`}
-                >
-                  {destination} Territory
-                </span>
+                {destination && (
+                  <span
+                    className={`px-2.5 py-0.5 rounded-[4px] text-xs font-semibold border ${getDestinationBadgeStyle(
+                      destination
+                    )}`}
+                  >
+                    {destination} Territory
+                  </span>
+                )}
                 <span className="text-xs text-slate-400 flex items-center gap-1 ml-auto">
                   <Clock className="w-3.5 h-3.5" />
                   {readTime}
@@ -1453,7 +1410,7 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
             <div className="flex items-center gap-2 text-xs text-slate-400">
               <LinkIcon className="w-3.5 h-3.5 text-blue-500" />
               <span className="font-mono text-[11px] truncate max-w-xs sm:max-w-md">
-                krikotrip.com/blog/{slug || 'new-article'}
+                krikotrip.com/blogs/{slug || 'new-article'}
               </span>
             </div>
 
@@ -1561,9 +1518,17 @@ export const ArticleEditorModal: React.FC<ArticleEditorModalProps> = ({
 
   if (!isOpen) return null;
 
+  if (article && !detail) {
+    return (
+      <div className="flex items-center justify-center p-16 text-sm text-slate-500 dark:text-slate-400">
+        Loading article…
+      </div>
+    );
+  }
+
   return (
     <ArticleEditorForm
-      key={`${article?.id ?? 'new'}-${detail ? 'detail' : 'summary'}`}
+      key={article?.id ?? 'new'}
       article={article}
       detail={detail}
       onClose={onClose}

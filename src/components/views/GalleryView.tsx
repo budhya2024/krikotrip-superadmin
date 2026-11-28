@@ -17,6 +17,7 @@ import {
 import { useTheme } from '../../context/use-theme'
 import { DeleteConfirmModal } from '../common/DeleteConfirmModal'
 import { ImageUploadField } from '../common/ImageUploadField'
+import { CategoryManagerModal } from '../common/CategoryManagerModal'
 import {
   useGalleryCategoriesQuery,
   useCreateGalleryCategoryMutation,
@@ -27,7 +28,6 @@ import {
   useUpdateGalleryItemMutation,
   useToggleGalleryItemStatusMutation,
   useDeleteGalleryItemMutation,
-  type AdminGalleryCategory,
   type AdminGalleryItem,
 } from '../../api/gallery'
 import { toUserMessage } from '../../lib/api-error'
@@ -90,11 +90,6 @@ export const GalleryView: React.FC = () => {
   const [photoError, setPhotoError] = useState<string | null>(null)
 
   const [isManageCategoriesOpen, setIsManageCategoriesOpen] = useState(false)
-  const [editingCategory, setEditingCategory] = useState<AdminGalleryCategory | null>(null)
-  const [categoryName, setCategoryName] = useState('')
-  const [categoryDisplayOrder, setCategoryDisplayOrder] = useState(0)
-  const [categoryError, setCategoryError] = useState<string | null>(null)
-  const [deleteTargetCategory, setDeleteTargetCategory] = useState<AdminGalleryCategory | null>(null)
 
   const openUploadModal = (item?: AdminGalleryItem) => {
     setPhotoError(null)
@@ -168,48 +163,6 @@ export const GalleryView: React.FC = () => {
     }
   }
 
-  const handleCategorySubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setCategoryError(null)
-
-    if (!categoryName.trim()) {
-      setCategoryError('Category name is required')
-      return
-    }
-
-    try {
-      if (editingCategory) {
-        await updateCategoryMutation.mutateAsync({
-          id: editingCategory.id,
-          input: {
-            name: categoryName.trim(),
-            displayOrder: categoryDisplayOrder,
-          },
-        })
-      } else {
-        await createCategoryMutation.mutateAsync({
-          name: categoryName.trim(),
-          displayOrder: categoryDisplayOrder,
-        })
-      }
-      setEditingCategory(null)
-      setCategoryName('')
-      setCategoryDisplayOrder(0)
-    } catch (err: unknown) {
-      setCategoryError(toUserMessage(err))
-    }
-  }
-
-  const handleDeleteCategory = async () => {
-    if (!deleteTargetCategory) return
-    setCategoryError(null)
-    try {
-      await deleteCategoryMutation.mutateAsync(deleteTargetCategory.id)
-    } catch (err: unknown) {
-      setCategoryError(toUserMessage(err))
-    }
-  }
-
   return (
     <div className="space-y-5">
       <div
@@ -249,13 +202,7 @@ export const GalleryView: React.FC = () => {
           ))}
           <button
             type="button"
-            onClick={() => {
-              setEditingCategory(null)
-              setCategoryName('')
-              setCategoryDisplayOrder(categories.length + 1)
-              setCategoryError(null)
-              setIsManageCategoriesOpen(true)
-            }}
+            onClick={() => setIsManageCategoriesOpen(true)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
               theme === 'dark'
                 ? 'border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white'
@@ -607,126 +554,18 @@ export const GalleryView: React.FC = () => {
       )}
 
       {isManageCategoriesOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 overflow-y-auto">
-          <div
-            className={`w-full max-w-xl rounded-[4px] border p-6 my-8 ${
-              theme === 'dark' ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
-            }`}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-              <h3 className="font-semibold text-base">Manage Gallery Categories</h3>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsManageCategoriesOpen(false)
-                  setEditingCategory(null)
-                  setCategoryError(null)
-                }}
-                className="p-1.5 rounded-[4px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {categoryError && (
-              <div className="mt-3 p-3 rounded-[4px] bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-semibold">
-                {categoryError}
-              </div>
-            )}
-
-            <form onSubmit={handleCategorySubmit} className="mt-4 p-4 rounded-[4px] border bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {editingCategory ? `Edit: ${editingCategory.name}` : 'Add New Category'}
-              </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold mb-1">Category Name *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Wildlife & Safaris"
-                    value={categoryName}
-                    onChange={(e) => setCategoryName(e.target.value)}
-                    className={`w-full p-2 text-sm rounded-[4px] border outline-none ${
-                      theme === 'dark' ? 'bg-slate-800 border-slate-700 text-white' : 'bg-white border-slate-200 text-slate-900'
-                    }`}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Display Order</label>
-                  <input
-                    type="number"
-                    value={categoryDisplayOrder}
-                    onChange={(e) => setCategoryDisplayOrder(Number(e.target.value) || 0)}
-                    className={`w-full p-2 text-sm rounded-[4px] border outline-none ${
-                      theme === 'dark' ? 'bg-slate-800 border-slate-700 text-white' : 'bg-white border-slate-200 text-slate-900'
-                    }`}
-                  />
-                </div>
-              </div>
-              <div className="flex items-center justify-end gap-2 pt-1">
-                {editingCategory && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingCategory(null)
-                      setCategoryName('')
-                      setCategoryDisplayOrder(categories.length + 1)
-                    }}
-                    className="px-3 py-1.5 text-xs font-semibold rounded-[4px] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
-                  >
-                    Cancel Edit
-                  </button>
-                )}
-                <button
-                  type="submit"
-                  disabled={createCategoryMutation.isPending || updateCategoryMutation.isPending}
-                  className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-[4px] disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
-                >
-                  {(createCategoryMutation.isPending || updateCategoryMutation.isPending) && (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  )}
-                  <span>{editingCategory ? 'Update Category' : 'Add Category'}</span>
-                </button>
-              </div>
-            </form>
-
-            <div className="mt-4 divide-y divide-slate-200 dark:divide-slate-800 max-h-60 overflow-y-auto">
-              {categories.map((cat) => (
-                <div key={cat.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
-                  <div>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">{cat.name}</span>
-                    <span className="text-xs text-slate-400 ml-2">({cat.slug})</span>
-                    <span className="text-xs text-slate-400 ml-2">order: {cat.displayOrder}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingCategory(cat)
-                        setCategoryName(cat.name)
-                        setCategoryDisplayOrder(cat.displayOrder)
-                        setCategoryError(null)
-                      }}
-                      className="p-1 rounded text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
-                      title="Edit Category"
-                    >
-                      <Edit2 className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteTargetCategory(cat)}
-                      className="p-1 rounded text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
-                      title="Delete Category"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        <CategoryManagerModal
+          title="Manage Gallery Categories"
+          itemLabel="Gallery"
+          contentNoun="photos"
+          namePlaceholder="e.g. Wildlife & Safaris"
+          categories={categories}
+          isSaving={createCategoryMutation.isPending || updateCategoryMutation.isPending}
+          onClose={() => setIsManageCategoriesOpen(false)}
+          onCreate={(input) => createCategoryMutation.mutateAsync(input)}
+          onUpdate={(id, input) => updateCategoryMutation.mutateAsync({ id, input })}
+          onDelete={(id) => deleteCategoryMutation.mutateAsync(id)}
+        />
       )}
 
       {activePreview && (
@@ -782,14 +621,6 @@ export const GalleryView: React.FC = () => {
         warningMessage="This photo will be permanently removed from the agency media library and any customer gallery views."
       />
 
-      <DeleteConfirmModal
-        isOpen={!!deleteTargetCategory}
-        onClose={() => setDeleteTargetCategory(null)}
-        onConfirm={handleDeleteCategory}
-        itemType="Gallery Category"
-        itemName={deleteTargetCategory?.name}
-        warningMessage="Categories with associated photos cannot be deleted. Ensure all photos are re-assigned or removed first."
-      />
     </div>
   )
 }
