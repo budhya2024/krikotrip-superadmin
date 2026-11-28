@@ -8428,6 +8428,7 @@ export interface paths {
                                 /** Format: uuid */
                                 customerUserId: string;
                                 enquiryId: string | null;
+                                enquiryReference: string | null;
                                 /** @enum {string} */
                                 entryType: "reserve" | "release" | "commit" | "earn" | "adjust" | "expire";
                                 points: number;
@@ -8505,7 +8506,7 @@ export interface paths {
                                 /** Format: uuid */
                                 id: string;
                                 name: string;
-                                email: string;
+                                email: string | null;
                                 phone: string | null;
                                 location: string | null;
                                 avatarUrl: string | null;
@@ -8598,7 +8599,7 @@ export interface paths {
                                 /** Format: uuid */
                                 id: string;
                                 name: string;
-                                email: string;
+                                email: string | null;
                                 phone: string | null;
                                 location: string | null;
                                 bio: string | null;
@@ -8619,12 +8620,25 @@ export interface paths {
                                     /** Format: uuid */
                                     customerUserId: string;
                                     enquiryId: string | null;
+                                    enquiryReference: string | null;
                                     /** @enum {string} */
                                     entryType: "reserve" | "release" | "commit" | "earn" | "adjust" | "expire";
                                     points: number;
                                     balanceAfter: number;
                                     note: string | null;
                                     createdByUserId: string | null;
+                                    /** Format: date-time */
+                                    createdAt: string;
+                                }[];
+                                recentBookings: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reference: string;
+                                    packageTitle: string | null;
+                                    /** @enum {string} */
+                                    status: "new" | "pending" | "in_progress" | "confirmed" | "completed" | "cancelled";
+                                    finalPricePaise: number | null;
+                                    estimatePaise: number | null;
                                     /** Format: date-time */
                                     createdAt: string;
                                 }[];
@@ -8697,7 +8711,7 @@ export interface paths {
                                 /** Format: uuid */
                                 id: string;
                                 name: string;
-                                email: string;
+                                email: string | null;
                                 phone: string | null;
                                 location: string | null;
                                 bio: string | null;
@@ -8718,12 +8732,25 @@ export interface paths {
                                     /** Format: uuid */
                                     customerUserId: string;
                                     enquiryId: string | null;
+                                    enquiryReference: string | null;
                                     /** @enum {string} */
                                     entryType: "reserve" | "release" | "commit" | "earn" | "adjust" | "expire";
                                     points: number;
                                     balanceAfter: number;
                                     note: string | null;
                                     createdByUserId: string | null;
+                                    /** Format: date-time */
+                                    createdAt: string;
+                                }[];
+                                recentBookings: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reference: string;
+                                    packageTitle: string | null;
+                                    /** @enum {string} */
+                                    status: "new" | "pending" | "in_progress" | "confirmed" | "completed" | "cancelled";
+                                    finalPricePaise: number | null;
+                                    estimatePaise: number | null;
                                     /** Format: date-time */
                                     createdAt: string;
                                 }[];

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { http } from '../lib/http'
 import { queryKeys } from '../lib/query-keys'
 
@@ -9,6 +9,7 @@ export interface LoyaltyLedgerItem {
   id: string
   customerUserId: string
   enquiryId: string | null
+  enquiryReference: string | null
   entryType: LoyaltyEntryType
   points: number
   balanceAfter: number
@@ -20,7 +21,7 @@ export interface LoyaltyLedgerItem {
 export interface AdminCustomerListItem {
   id: string
   name: string
-  email: string
+  email: string | null
   phone: string | null
   location: string | null
   avatarUrl: string | null
@@ -34,7 +35,7 @@ export interface AdminCustomerListItem {
 export interface AdminCustomerDetail {
   id: string
   name: string
-  email: string
+  email: string | null
   phone: string | null
   location: string | null
   bio: string | null
@@ -47,6 +48,17 @@ export interface AdminCustomerDetail {
   createdAt: string
   updatedAt: string
   recentTransactions: LoyaltyLedgerItem[]
+  recentBookings: CustomerBookingSummary[]
+}
+
+export interface CustomerBookingSummary {
+  id: string
+  reference: string
+  packageTitle: string | null
+  status: 'new' | 'pending' | 'in_progress' | 'confirmed' | 'completed' | 'cancelled'
+  finalPricePaise: number | null
+  estimatePaise: number | null
+  createdAt: string
 }
 
 export interface FetchCustomersParams {
@@ -110,8 +122,7 @@ export function useAdminCustomersQuery(params?: FetchCustomersParams) {
 export function useAdminCustomerQuery(userId: string | null) {
   return useQuery({
     queryKey: queryKeys.customers.detail(userId ?? ''),
-    queryFn: () => fetchAdminCustomerById(userId!),
-    enabled: Boolean(userId),
+    queryFn: userId ? () => fetchAdminCustomerById(userId) : skipToken,
   })
 }
 

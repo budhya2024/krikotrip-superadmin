@@ -5,6 +5,7 @@ export type NavigationKey =
   | 'home-page'
   | 'manage-tours'
   | 'booking-enquiries'
+  | 'customers'
   | 'vendors'
   | 'reviews'
   | 'blog'
