@@ -8862,9 +8862,7 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        token?: string;
-                        /** Format: email */
-                        email?: string;
+                        token: string;
                     };
                 };
             };
@@ -8927,7 +8925,6 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "subscribed" | "unsubscribed";
                                 source: string | null;
-                                unsubscribeToken: string;
                                 /** Format: date-time */
                                 subscribedAt: string;
                                 unsubscribedAt: string | null;
