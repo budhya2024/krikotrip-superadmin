@@ -18,39 +18,26 @@ import { SettingsView } from '../views/SettingsView';
 import { useTheme } from '../../context/use-theme';
 import { OfflineBanner } from '../common/OfflineBanner';
 import { ViewErrorBoundary } from '../common/RouteErrorBoundary';
-
-const validNavigationKeys: readonly NavigationKey[] = [
-  'dashboard',
-  'home-page',
-  'manage-tours',
-  'booking-enquiries',
-  'vendors',
-  'reviews',
-  'blog',
-  'gallery',
-  'contact',
-  'newsletter',
-  'chatbot',
-  'settings',
-];
-
-const isValidNavigationKey = (key: unknown): key is NavigationKey => {
-  return typeof key === 'string' && (validNavigationKeys as readonly string[]).includes(key);
-};
+import { FOCUS_PARAM, TAB_PARAM, isValidNavigationKey } from '../../lib/navigation';
 
 export const AdminLayout: React.FC = () => {
   const { theme } = useTheme();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tabParam = searchParams.get('tab');
+  const tabParam = searchParams.get(TAB_PARAM);
   const currentTab: NavigationKey = isValidNavigationKey(tabParam) ? tabParam : 'dashboard';
 
-  const handleSelectTab = (tab: NavigationKey) => {
+  const handleSelectTab = (tab: NavigationKey, focusId?: string | null) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       if (tab === 'dashboard') {
-        next.delete('tab');
+        next.delete(TAB_PARAM);
       } else {
-        next.set('tab', tab);
+        next.set(TAB_PARAM, tab);
+      }
+      if (focusId) {
+        next.set(FOCUS_PARAM, focusId);
+      } else {
+        next.delete(FOCUS_PARAM);
       }
       return next;
     });

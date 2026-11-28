@@ -1,8 +1,11 @@
-import React, { useState, useEffect } from 'react'
+import React, { useDeferredValue, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Archive,
   ArchiveRestore,
   CheckCircle,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Loader2,
   Mail,
@@ -22,38 +25,58 @@ import {
 } from '../../api/contacts'
 import { useTheme } from '../../context/use-theme'
 import { DeleteConfirmModal } from '../common/DeleteConfirmModal'
+import { FOCUS_PARAM } from '../../lib/navigation'
 
 type StatusFilter = 'all' | 'unread' | 'read' | 'replied' | 'archived'
 
+const PAGE_SIZE = 20
+
 export const ContactView: React.FC = () => {
   const { theme } = useTheme()
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const selectedId = searchParams.get(FOCUS_PARAM)
   const [search, setSearch] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const deferredSearch = useDeferredValue(search.trim())
   const [activeFilter, setActiveFilter] = useState<StatusFilter>('all')
   const [replyText, setReplyText] = useState('')
   const [replySentSuccess, setReplySentSuccess] = useState(false)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(search)
-    }, 300)
-    return () => clearTimeout(timer)
-  }, [search])
-
   const { data: messagesResponse, isLoading } = useContactMessagesQuery({
-    q: debouncedSearch || undefined,
+    q: deferredSearch || undefined,
     status: activeFilter,
+    page,
+    limit: PAGE_SIZE,
   })
 
   const messages = messagesResponse?.data ?? []
   const unreadCount = messagesResponse?.meta?.unreadCount ?? 0
+  const totalMessages = messagesResponse?.meta?.total ?? 0
+  const totalPages = Math.max(1, messagesResponse?.meta?.totalPages ?? 1)
+  const activeMessageId = selectedId
 
-  const activeMessageId =
-    selectedId && messages.some((m) => m.id === selectedId)
-      ? selectedId
-      : (messages[0]?.id ?? null)
+  const setSelectedId = (id: string | null) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      if (id) {
+        next.set(FOCUS_PARAM, id)
+      } else {
+        next.delete(FOCUS_PARAM)
+      }
+      return next
+    })
+  }
+
+  const changeFilter = (filter: StatusFilter) => {
+    setActiveFilter(filter)
+    setPage(1)
+  }
+
+  const changeSearch = (value: string) => {
+    setSearch(value)
+    setPage(1)
+  }
 
   const { data: selectedMessage, isLoading: isDetailLoading } =
     useContactMessageDetailQuery(activeMessageId)
@@ -81,21 +104,20 @@ export const ContactView: React.FC = () => {
     )
   }
 
-  const handleToggleArchive = async () => {
+  const handleToggleArchive = () => {
     if (!selectedMessage) return
-    const nextStatus = selectedMessage.status === 'archived' ? 'read' : 'archived'
-    await updateStatusMutation.mutateAsync({
+    const restoredStatus = selectedMessage.lastRepliedAt ? 'replied' : 'read'
+    updateStatusMutation.mutate({
       id: selectedMessage.id,
-      status: nextStatus,
+      status: selectedMessage.status === 'archived' ? restoredStatus : 'archived',
     })
   }
 
-  const handleDeleteConfirm = async () => {
+  const handleDeleteConfirm = () => {
     if (!selectedMessage) return
     const idToDelete = selectedMessage.id
-    await deleteMutation.mutateAsync(idToDelete)
-    setIsDeleteModalOpen(false)
     setSelectedId(null)
+    deleteMutation.mutate(idToDelete)
   }
 
   const getStatusBadge = (status: ContactMessageItem['status']) => {
@@ -146,7 +168,8 @@ export const ContactView: React.FC = () => {
           {(['all', 'unread', 'read', 'replied', 'archived'] as StatusFilter[]).map((tab) => (
             <button
               key={tab}
-              onClick={() => setActiveFilter(tab)}
+              type="button"
+              onClick={() => changeFilter(tab)}
               className={`px-3 py-1.5 text-xs font-semibold rounded-[4px] capitalize transition-colors cursor-pointer ${
                 activeFilter === tab
                   ? 'bg-blue-600 text-white shadow-xs'
@@ -178,8 +201,9 @@ export const ContactView: React.FC = () => {
               <input
                 type="text"
                 placeholder="Search by name, email, phone, or subject..."
+                aria-label="Search contact messages"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => changeSearch(e.target.value)}
                 className={`w-full pl-9 pr-3 py-2 text-sm rounded-[4px] border outline-none ${
                   theme === 'dark'
                     ? 'bg-slate-800 border-slate-700 text-white focus:border-blue-500'
@@ -204,10 +228,11 @@ export const ContactView: React.FC = () => {
               messages.map((msg) => {
                 const isSelected = activeMessageId === msg.id
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={msg.id}
                     onClick={() => setSelectedId(msg.id)}
-                    className={`p-3.5 cursor-pointer transition-colors ${
+                    className={`block w-full text-left p-3.5 cursor-pointer transition-colors ${
                       isSelected
                         ? theme === 'dark'
                           ? 'bg-slate-800/90 border-l-4 border-blue-500'
@@ -232,11 +257,38 @@ export const ContactView: React.FC = () => {
                     <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                       {msg.message}
                     </p>
-                  </div>
+                  </button>
                 )
               })
             )}
           </div>
+          {messages.length > 0 && (
+            <div className="flex items-center justify-between px-3 py-2 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+              <span>
+                {totalMessages} message{totalMessages === 1 ? '' : 's'} · Page {page} of {totalPages}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  disabled={page <= 1}
+                  aria-label="Previous page"
+                  className="p-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                  disabled={page >= totalPages}
+                  aria-label="Next page"
+                  className="p-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         <div
@@ -291,6 +343,7 @@ export const ContactView: React.FC = () => {
 
                 <div className="flex items-center gap-1">
                   <button
+                    type="button"
                     onClick={handleToggleArchive}
                     disabled={updateStatusMutation.isPending}
                     className="p-1.5 rounded-[4px] text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
@@ -303,6 +356,7 @@ export const ContactView: React.FC = () => {
                     )}
                   </button>
                   <button
+                    type="button"
                     onClick={() => setIsDeleteModalOpen(true)}
                     className="p-1.5 rounded-[4px] text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                     title="Delete Message"

@@ -15,6 +15,7 @@ import {
 import type { NavigationKey } from '../../types';
 import { useTheme } from '../../context/use-theme';
 import { useAuth } from '../../auth/use-auth';
+import { isValidNavigationKey } from '../../lib/navigation';
 import {
   useAdminNotificationsQuery,
   useAdminNotificationUnreadCountQuery,
@@ -25,7 +26,7 @@ import {
 
 interface HeaderProps {
   currentTab: NavigationKey;
-  onSelectTab: (tab: NavigationKey) => void;
+  onSelectTab: (tab: NavigationKey, focusId?: string | null) => void;
   onOpenMobileSidebar: () => void;
   isSidebarCollapsed: boolean;
 }
@@ -125,8 +126,8 @@ export const Header: React.FC<HeaderProps> = ({
       await markReadMutation.mutateAsync(item.id);
     }
     setShowNotifications(false);
-    if (item.targetTab) {
-      onSelectTab(item.targetTab as NavigationKey);
+    if (isValidNavigationKey(item.targetTab)) {
+      onSelectTab(item.targetTab, item.entityId);
     }
   };
 

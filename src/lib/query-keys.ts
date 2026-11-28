@@ -74,6 +74,7 @@ export const queryKeys = {
   },
   contacts: {
     all: ['contacts'] as const,
+    lists: ['contacts', 'list'] as const,
     list: (filters?: Record<string, unknown>) => ['contacts', 'list', filters] as const,
     detail: (id: string) => ['contacts', 'detail', id] as const,
   },

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { http } from '../lib/http'
 import { queryKeys } from '../lib/query-keys'
 
@@ -89,10 +89,16 @@ export async function fetchContactMessageDetail(id: string): Promise<ContactMess
 }
 
 export function useContactMessageDetailQuery(id: string | null) {
+  const queryClient = useQueryClient()
   return useQuery({
-    queryKey: id ? queryKeys.contacts.detail(id) : ['contacts', 'detail', 'null'],
-    queryFn: () => (id ? fetchContactMessageDetail(id) : Promise.reject('No ID')),
-    enabled: Boolean(id),
+    queryKey: queryKeys.contacts.detail(id ?? ''),
+    queryFn: id
+      ? async () => {
+          const detail = await fetchContactMessageDetail(id)
+          void queryClient.invalidateQueries({ queryKey: queryKeys.contacts.lists })
+          return detail
+        }
+      : skipToken,
   })
 }
 
@@ -147,8 +153,9 @@ export function useDeleteContactMessageMutation() {
     mutationFn: async (id: string) => {
       await http.delete(`/admin/contact-messages/${id}`)
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.contacts.all })
+    onSuccess: (_result, id) => {
+      queryClient.removeQueries({ queryKey: queryKeys.contacts.detail(id) })
+      queryClient.invalidateQueries({ queryKey: queryKeys.contacts.lists })
     },
   })
 }
