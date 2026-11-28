@@ -2951,6 +2951,689 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/coupons/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Validate coupon code for package estimate */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        code: string;
+                        packageSlug: string;
+                        travellers: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Coupon calculation details */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                code: string;
+                                /** @enum {string} */
+                                discountType: "percent" | "fixed";
+                                discountValue: number;
+                                discountPaise: number;
+                                originalEstimatePaise: number;
+                                finalEstimatePaise: number;
+                                maxDiscountPaise: number | null;
+                                minOrderPaise: number | null;
+                            };
+                        };
+                    };
+                };
+                /** @description Invalid or expired coupon */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                                requestId?: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Rate limit exceeded */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                                requestId?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/coupons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List all coupons with pagination */
+        get: {
+            parameters: {
+                query: {
+                    q?: string;
+                    isActive?: "true" | "false" | "all";
+                    page: number;
+                    limit: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Coupons list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                description: string | null;
+                                /** @enum {string} */
+                                discountType: "percent" | "fixed";
+                                discountValue: number;
+                                maxDiscountPaise: number | null;
+                                minOrderPaise: number | null;
+                                validFrom: string | null;
+                                validUntil: string | null;
+                                usageLimit: number | null;
+                                perUserLimit: number | null;
+                                usedCount: number;
+                                isPublic: boolean;
+                                isActive: boolean;
+                                /** @enum {string} */
+                                appliesTo: "all" | "selected_packages";
+                                packageIds: string[];
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                updatedAt: string;
+                            }[];
+                            meta: {
+                                page: number;
+                                limit: number;
+                                total: number;
+                                totalPages: number;
+                            };
+                        };
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                                requestId?: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                                requestId?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create a new coupon */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        code: string;
+                        description?: string | null;
+                        /** @enum {string} */
+                        discountType: "percent" | "fixed";
+                        discountValue: number;
+                        maxDiscountPaise?: number | null;
+                        minOrderPaise?: number | null;
+                        validFrom?: string | null;
+                        validUntil?: string | null;
+                        usageLimit?: number | null;
+                        perUserLimit?: number | null;
+                        /** @default false */
+                        isPublic: boolean;
+                        /** @default true */
+                        isActive: boolean;
+                        /**
+                         * @default all
+                         * @enum {string}
+                         */
+                        appliesTo: "all" | "selected_packages";
+                        /** @default [] */
+                        packageIds: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created coupon */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                description: string | null;
+                                /** @enum {string} */
+                                discountType: "percent" | "fixed";
+                                discountValue: number;
+                                maxDiscountPaise: number | null;
+                                minOrderPaise: number | null;
+                                validFrom: string | null;
+                                validUntil: string | null;
+                                usageLimit: number | null;
+                                perUserLimit: number | null;
+                                usedCount: number;
+                                isPublic: boolean;
+                                isActive: boolean;
+                                /** @enum {string} */
+                                appliesTo: "all" | "selected_packages";
+                                packageIds: string[];
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                updatedAt: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Validation failed or duplicate code */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                                requestId?: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                                requestId?: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                                requestId?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/coupons/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get coupon detail */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Coupon detail */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                description: string | null;
+                                /** @enum {string} */
+                                discountType: "percent" | "fixed";
+                                discountValue: number;
+                                maxDiscountPaise: number | null;
+                                minOrderPaise: number | null;
+                                validFrom: string | null;
+                                validUntil: string | null;
+                                usageLimit: number | null;
+                                perUserLimit: number | null;
+                                usedCount: number;
+                                isPublic: boolean;
+                                isActive: boolean;
+                                /** @enum {string} */
+                                appliesTo: "all" | "selected_packages";
+                                packageIds: string[];
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                updatedAt: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Coupon not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                                requestId?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        /** Update coupon details */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        code?: string;
+                        description?: string | null;
+                        /** @enum {string} */
+                        discountType?: "percent" | "fixed";
+                        discountValue?: number;
+                        maxDiscountPaise?: number | null;
+                        minOrderPaise?: number | null;
+                        validFrom?: string | null;
+                        validUntil?: string | null;
+                        usageLimit?: number | null;
+                        perUserLimit?: number | null;
+                        isPublic?: boolean;
+                        isActive?: boolean;
+                        /** @enum {string} */
+                        appliesTo?: "all" | "selected_packages";
+                        packageIds?: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated coupon */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                description: string | null;
+                                /** @enum {string} */
+                                discountType: "percent" | "fixed";
+                                discountValue: number;
+                                maxDiscountPaise: number | null;
+                                minOrderPaise: number | null;
+                                validFrom: string | null;
+                                validUntil: string | null;
+                                usageLimit: number | null;
+                                perUserLimit: number | null;
+                                usedCount: number;
+                                isPublic: boolean;
+                                isActive: boolean;
+                                /** @enum {string} */
+                                appliesTo: "all" | "selected_packages";
+                                packageIds: string[];
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                updatedAt: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Coupon not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                                requestId?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Soft-delete a coupon */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Coupon deleted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                success: boolean;
+                            };
+                        };
+                    };
+                };
+                /** @description Coupon not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                                requestId?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/coupons/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Toggle coupon active status */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        isActive: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated coupon active status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                description: string | null;
+                                /** @enum {string} */
+                                discountType: "percent" | "fixed";
+                                discountValue: number;
+                                maxDiscountPaise: number | null;
+                                minOrderPaise: number | null;
+                                validFrom: string | null;
+                                validUntil: string | null;
+                                usageLimit: number | null;
+                                perUserLimit: number | null;
+                                usedCount: number;
+                                isPublic: boolean;
+                                isActive: boolean;
+                                /** @enum {string} */
+                                appliesTo: "all" | "selected_packages";
+                                packageIds: string[];
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                updatedAt: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Coupon not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                                requestId?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/admin/coupons/{id}/redemptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List redemptions for a specific coupon */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Redemptions list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                couponId: string;
+                                enquiryId: string | null;
+                                enquiryReference: string | null;
+                                customerName: string | null;
+                                customerUserId: string | null;
+                                discountPaise: number;
+                                /** @enum {string} */
+                                status: "reserved" | "committed" | "released";
+                                /** Format: date-time */
+                                createdAt: string;
+                            }[];
+                            meta: {
+                                page: number;
+                                limit: number;
+                                total: number;
+                                totalPages: number;
+                            };
+                        };
+                    };
+                };
+                /** @description Coupon not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                                requestId?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/site/settings": {
         parameters: {
             query?: never;
@@ -2995,7 +3678,15 @@ export interface paths {
                                     number?: string;
                                     icon?: string;
                                 }[];
-                                publicCoupons: unknown[];
+                                publicCoupons: {
+                                    code: string;
+                                    description: string | null;
+                                    /** @enum {string} */
+                                    discountType: "percent" | "fixed";
+                                    discountValue: number;
+                                    maxDiscountPaise: number | null;
+                                    minOrderPaise: number | null;
+                                }[];
                                 loyaltyDisplay: {
                                     pointValuePaise: number;
                                     earnPercent: number;
@@ -7698,687 +8389,6 @@ export interface paths {
                 };
             };
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/coupons/validate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Validate coupon code for package estimate */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        code: string;
-                        packageSlug: string;
-                        travellers: number;
-                    };
-                };
-            };
-            responses: {
-                /** @description Coupon calculation details */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: {
-                                code: string;
-                                /** @enum {string} */
-                                discountType: "percent" | "fixed";
-                                discountValue: number;
-                                discountPaise: number;
-                                originalEstimatePaise: number;
-                                finalEstimatePaise: number;
-                                maxDiscountPaise: number | null;
-                                minOrderPaise: number | null;
-                            };
-                        };
-                    };
-                };
-                /** @description Invalid or expired coupon */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-                /** @description Rate limit exceeded */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/coupons": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List all coupons with pagination */
-        get: {
-            parameters: {
-                query: {
-                    q?: string;
-                    isActive?: "true" | "false" | "all";
-                    page: number;
-                    limit: number;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Coupons list */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: {
-                                /** Format: uuid */
-                                id: string;
-                                code: string;
-                                description: string | null;
-                                /** @enum {string} */
-                                discountType: "percent" | "fixed";
-                                discountValue: number;
-                                maxDiscountPaise: number | null;
-                                minOrderPaise: number | null;
-                                validFrom: string | null;
-                                validUntil: string | null;
-                                usageLimit: number | null;
-                                perUserLimit: number | null;
-                                usedCount: number;
-                                isPublic: boolean;
-                                isActive: boolean;
-                                /** @enum {string} */
-                                appliesTo: "all" | "selected_packages";
-                                packageIds: string[];
-                                /** Format: date-time */
-                                createdAt: string;
-                                /** Format: date-time */
-                                updatedAt: string;
-                            }[];
-                            meta: {
-                                page: number;
-                                limit: number;
-                                total: number;
-                                totalPages: number;
-                            };
-                        };
-                    };
-                };
-                /** @description Unauthorized */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-                /** @description Forbidden */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** Create a new coupon */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        code: string;
-                        description?: string | null;
-                        /** @enum {string} */
-                        discountType: "percent" | "fixed";
-                        discountValue: number;
-                        maxDiscountPaise?: number | null;
-                        minOrderPaise?: number | null;
-                        validFrom?: string | null;
-                        validUntil?: string | null;
-                        usageLimit?: number | null;
-                        perUserLimit?: number | null;
-                        /** @default false */
-                        isPublic: boolean;
-                        /** @default true */
-                        isActive: boolean;
-                        /**
-                         * @default all
-                         * @enum {string}
-                         */
-                        appliesTo: "all" | "selected_packages";
-                        /** @default [] */
-                        packageIds: string[];
-                    };
-                };
-            };
-            responses: {
-                /** @description Created coupon */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: {
-                                /** Format: uuid */
-                                id: string;
-                                code: string;
-                                description: string | null;
-                                /** @enum {string} */
-                                discountType: "percent" | "fixed";
-                                discountValue: number;
-                                maxDiscountPaise: number | null;
-                                minOrderPaise: number | null;
-                                validFrom: string | null;
-                                validUntil: string | null;
-                                usageLimit: number | null;
-                                perUserLimit: number | null;
-                                usedCount: number;
-                                isPublic: boolean;
-                                isActive: boolean;
-                                /** @enum {string} */
-                                appliesTo: "all" | "selected_packages";
-                                packageIds: string[];
-                                /** Format: date-time */
-                                createdAt: string;
-                                /** Format: date-time */
-                                updatedAt: string;
-                            };
-                        };
-                    };
-                };
-                /** @description Validation failed or duplicate code */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-                /** @description Unauthorized */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-                /** @description Forbidden */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/coupons/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get coupon detail */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Coupon detail */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: {
-                                /** Format: uuid */
-                                id: string;
-                                code: string;
-                                description: string | null;
-                                /** @enum {string} */
-                                discountType: "percent" | "fixed";
-                                discountValue: number;
-                                maxDiscountPaise: number | null;
-                                minOrderPaise: number | null;
-                                validFrom: string | null;
-                                validUntil: string | null;
-                                usageLimit: number | null;
-                                perUserLimit: number | null;
-                                usedCount: number;
-                                isPublic: boolean;
-                                isActive: boolean;
-                                /** @enum {string} */
-                                appliesTo: "all" | "selected_packages";
-                                packageIds: string[];
-                                /** Format: date-time */
-                                createdAt: string;
-                                /** Format: date-time */
-                                updatedAt: string;
-                            };
-                        };
-                    };
-                };
-                /** @description Coupon not found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        /** Update coupon details */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        code?: string;
-                        description?: string | null;
-                        /** @enum {string} */
-                        discountType?: "percent" | "fixed";
-                        discountValue?: number;
-                        maxDiscountPaise?: number | null;
-                        minOrderPaise?: number | null;
-                        validFrom?: string | null;
-                        validUntil?: string | null;
-                        usageLimit?: number | null;
-                        perUserLimit?: number | null;
-                        isPublic?: boolean;
-                        isActive?: boolean;
-                        /** @enum {string} */
-                        appliesTo?: "all" | "selected_packages";
-                        packageIds?: string[];
-                    };
-                };
-            };
-            responses: {
-                /** @description Updated coupon */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: {
-                                /** Format: uuid */
-                                id: string;
-                                code: string;
-                                description: string | null;
-                                /** @enum {string} */
-                                discountType: "percent" | "fixed";
-                                discountValue: number;
-                                maxDiscountPaise: number | null;
-                                minOrderPaise: number | null;
-                                validFrom: string | null;
-                                validUntil: string | null;
-                                usageLimit: number | null;
-                                perUserLimit: number | null;
-                                usedCount: number;
-                                isPublic: boolean;
-                                isActive: boolean;
-                                /** @enum {string} */
-                                appliesTo: "all" | "selected_packages";
-                                packageIds: string[];
-                                /** Format: date-time */
-                                createdAt: string;
-                                /** Format: date-time */
-                                updatedAt: string;
-                            };
-                        };
-                    };
-                };
-                /** @description Coupon not found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        post?: never;
-        /** Soft-delete a coupon */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Coupon deleted */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: {
-                                success: boolean;
-                            };
-                        };
-                    };
-                };
-                /** @description Coupon not found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/coupons/{id}/active": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Toggle coupon active status */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        isActive: boolean;
-                    };
-                };
-            };
-            responses: {
-                /** @description Updated coupon active status */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: {
-                                /** Format: uuid */
-                                id: string;
-                                code: string;
-                                description: string | null;
-                                /** @enum {string} */
-                                discountType: "percent" | "fixed";
-                                discountValue: number;
-                                maxDiscountPaise: number | null;
-                                minOrderPaise: number | null;
-                                validFrom: string | null;
-                                validUntil: string | null;
-                                usageLimit: number | null;
-                                perUserLimit: number | null;
-                                usedCount: number;
-                                isPublic: boolean;
-                                isActive: boolean;
-                                /** @enum {string} */
-                                appliesTo: "all" | "selected_packages";
-                                packageIds: string[];
-                                /** Format: date-time */
-                                createdAt: string;
-                                /** Format: date-time */
-                                updatedAt: string;
-                            };
-                        };
-                    };
-                };
-                /** @description Coupon not found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        trace?: never;
-    };
-    "/admin/coupons/{id}/redemptions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List redemptions for a specific coupon */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Redemptions list */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: {
-                                /** Format: uuid */
-                                id: string;
-                                /** Format: uuid */
-                                couponId: string;
-                                enquiryId: string | null;
-                                customerUserId: string | null;
-                                discountPaise: number;
-                                /** @enum {string} */
-                                status: "reserved" | "committed" | "released";
-                                /** Format: date-time */
-                                createdAt: string;
-                            }[];
-                            meta: {
-                                page: number;
-                                limit: number;
-                                total: number;
-                                totalPages: number;
-                            };
-                        };
-                    };
-                };
-                /** @description Coupon not found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;

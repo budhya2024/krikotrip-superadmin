@@ -31,6 +31,8 @@ export interface CouponRedemption {
   id: string
   couponId: string
   enquiryId: string | null
+  enquiryReference: string | null
+  customerName: string | null
   customerUserId: string | null
   discountPaise: number
   status: CouponRedemptionStatus

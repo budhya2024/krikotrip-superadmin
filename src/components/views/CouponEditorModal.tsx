@@ -100,6 +100,17 @@ const CouponEditorForm: React.FC<CouponEditorFormProps> = ({ onClose, coupon }) 
       return
     }
 
+    const optionalWholeNumber = (value: string) => value.trim() === '' || /^\d+$/.test(value.trim())
+    if (![maxDiscountRupees, minOrderRupees, usageLimit, perUserLimit].every(optionalWholeNumber)) {
+      toast.error('Limits and amounts must be whole numbers')
+      return
+    }
+
+    if (validFrom && validUntil && new Date(validUntil) <= new Date(validFrom)) {
+      toast.error('Valid until must be after valid from')
+      return
+    }
+
     if (appliesTo === 'selected_packages' && selectedPackageIds.length === 0) {
       toast.error('Please select at least one package for package-restricted coupons')
       return
@@ -133,10 +144,6 @@ const CouponEditorForm: React.FC<CouponEditorFormProps> = ({ onClose, coupon }) 
             toast.success(`Coupon ${cleanCode} updated successfully`)
             onClose()
           },
-          onError: (err: unknown) => {
-            const message = err instanceof Error ? err.message : 'Failed to update coupon'
-            toast.error(message)
-          },
         },
       )
     } else {
@@ -144,10 +151,6 @@ const CouponEditorForm: React.FC<CouponEditorFormProps> = ({ onClose, coupon }) 
         onSuccess: () => {
           toast.success(`Coupon ${cleanCode} created successfully`)
           onClose()
-        },
-        onError: (err: unknown) => {
-          const message = err instanceof Error ? err.message : 'Failed to create coupon'
-          toast.error(message)
         },
       })
     }

@@ -163,15 +163,11 @@ export const CouponRedemptionsDrawer: React.FC<CouponRedemptionsDrawerProps> = (
                           </span>
                         </td>
                         <td className="p-2.5 whitespace-nowrap">
-                          {r.enquiryId ? (
-                            <span className="font-mono text-blue-600 dark:text-blue-400 font-semibold block truncate max-w-[120px]">
-                              {r.enquiryId.slice(0, 8)}...
-                            </span>
-                          ) : (
-                            <span className="text-slate-400 block">—</span>
-                          )}
-                          <span className="text-[10px] text-slate-500 block truncate max-w-[120px]">
-                            {r.customerUserId ? `User: ${r.customerUserId.slice(0, 8)}...` : 'Guest'}
+                          <span className="font-mono text-blue-600 dark:text-blue-400 font-semibold block truncate max-w-[160px]">
+                            {r.enquiryReference ?? '—'}
+                          </span>
+                          <span className="text-[10px] text-slate-500 block truncate max-w-[160px]">
+                            {r.customerName ?? (r.customerUserId ? 'Customer' : 'Guest')}
                           </span>
                         </td>
                         <td className="p-2.5 whitespace-nowrap font-bold text-emerald-600 dark:text-emerald-400">
