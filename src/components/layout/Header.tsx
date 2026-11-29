@@ -119,13 +119,13 @@ export const Header: React.FC<HeaderProps> = ({
     };
   }, [showNotifications, showProfileMenu]);
 
-  const handleMarkAllAsRead = async () => {
-    await markAllReadMutation.mutateAsync();
+  const handleMarkAllAsRead = () => {
+    markAllReadMutation.mutate();
   };
 
-  const handleNotificationClick = async (item: AdminNotificationItem) => {
+  const handleNotificationClick = (item: AdminNotificationItem) => {
     if (!item.readAt) {
-      await markReadMutation.mutateAsync(item.id);
+      markReadMutation.mutate(item.id);
     }
     setShowNotifications(false);
     if (isValidNavigationKey(item.targetTab)) {
@@ -184,6 +184,9 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
           <div className="relative" ref={notificationRef}>
             <button
+              type="button"
+              aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
+              aria-expanded={showNotifications}
               onClick={() => setShowNotifications(!showNotifications)}
               className={`p-2 rounded-[4px] relative transition-colors cursor-pointer ${showNotifications
                 ? 'bg-blue-50 text-blue-600 dark:bg-slate-800 dark:text-blue-400'

@@ -76,10 +76,14 @@ export async function markAllAdminNotificationsRead(): Promise<number> {
   return res.data.updatedCount
 }
 
+const NOTIFICATION_REFRESH_MS = 60_000
+
 export function useAdminNotificationsQuery(params?: ListAdminNotificationsParams) {
   return useQuery({
     queryKey: queryKeys.notifications.list(params),
     queryFn: () => fetchAdminNotifications(params),
+    refetchInterval: NOTIFICATION_REFRESH_MS,
+    refetchIntervalInBackground: false,
   })
 }
 
@@ -87,7 +91,7 @@ export function useAdminNotificationUnreadCountQuery() {
   return useQuery({
     queryKey: queryKeys.notifications.unreadCount,
     queryFn: fetchAdminNotificationUnreadCount,
-    refetchInterval: 60000,
+    refetchInterval: NOTIFICATION_REFRESH_MS,
     refetchIntervalInBackground: false,
   })
 }

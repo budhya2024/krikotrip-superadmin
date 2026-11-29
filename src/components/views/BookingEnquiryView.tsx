@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { toUserMessage } from '../../lib/api-error';
 import { FOCUS_PARAM, TAB_PARAM } from '../../lib/navigation';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { formatInr } from '../../lib/format';
 import {
   Search,
@@ -184,7 +184,19 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
   const meta = enquiriesData?.meta || { page: 1, limit: 20, total: 0, totalPages: 1 };
   const facets = enquiriesData?.facets || { byStatus: {}, total: 0 };
 
-  const [selectedEnquiryId, setSelectedEnquiryId] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedEnquiryId = searchParams.get(FOCUS_PARAM);
+  const setSelectedEnquiryId = (enquiryId: string | null) => {
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      if (enquiryId) {
+        next.set(FOCUS_PARAM, enquiryId);
+      } else {
+        next.delete(FOCUS_PARAM);
+      }
+      return next;
+    });
+  };
   const { data: selectedEnquiryDetail, isLoading: isLoadingDetail } = useAdminEnquiryQuery(selectedEnquiryId);
 
   const [pricingEnquiry, setPricingEnquiry] = useState<AdminEnquiryListItem | AdminEnquiryDetail | null>(null);
