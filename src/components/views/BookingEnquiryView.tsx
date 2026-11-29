@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { toUserMessage } from '../../lib/api-error';
 import { FOCUS_PARAM, TAB_PARAM } from '../../lib/navigation';
+import { getEnquiryStatusBadge } from '../../lib/enquiry-status';
+import { EnquiryStatusBadge } from '../common/EnquiryStatusBadge';
 import { Link, useSearchParams } from 'react-router-dom';
 import { formatInr } from '../../lib/format';
 import {
@@ -94,47 +96,6 @@ function getSourceBadge(source: EnquirySource) {
       return {
         label: 'Direct / Admin',
         className: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700',
-      };
-  }
-}
-
-function getStatusBadge(status: EnquiryStatus) {
-  switch (status) {
-    case 'new':
-      return {
-        label: 'New Lead',
-        className: 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border-sky-200 dark:border-sky-800',
-        icon: <Clock className="w-3 h-3 text-sky-500" />,
-      };
-    case 'pending':
-      return {
-        label: 'Pending',
-        className: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border-amber-200 dark:border-amber-800',
-        icon: <Clock className="w-3 h-3 text-amber-500" />,
-      };
-    case 'in_progress':
-      return {
-        label: 'In Progress',
-        className: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
-        icon: <Clock className="w-3 h-3 text-indigo-500" />,
-      };
-    case 'confirmed':
-      return {
-        label: 'Confirmed',
-        className: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
-        icon: <CheckCircle2 className="w-3 h-3 text-emerald-500" />,
-      };
-    case 'completed':
-      return {
-        label: 'Completed',
-        className: 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200 dark:border-blue-800',
-        icon: <ShieldCheck className="w-3 h-3 text-blue-500" />,
-      };
-    case 'cancelled':
-      return {
-        label: 'Cancelled',
-        className: 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border-rose-200 dark:border-rose-800',
-        icon: <XCircle className="w-3 h-3 text-rose-500" />,
       };
   }
 }
@@ -859,7 +820,6 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 font-medium">
                 {enquiriesList.map((enq, index) => {
                   const sourceBadge = getSourceBadge(enq.source);
-                  const statusBadge = getStatusBadge(enq.status);
                   const displayAmountPaise = enq.finalPricePaise ?? enq.estimatePaise ?? 0;
                   const displayAmount = displayAmountPaise / 100;
                   const isFinal = enq.finalPricePaise !== null && enq.finalPricePaise !== undefined;
@@ -939,12 +899,7 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
                       </td>
 
                       <td className="py-3.5 px-3 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] text-xs font-semibold border ${statusBadge.className}`}
-                        >
-                          {statusBadge.icon}
-                          <span>{statusBadge.label}</span>
-                        </span>
+                        <EnquiryStatusBadge status={enq.status} />
                       </td>
 
                       <td className="py-3.5 pl-3 pr-4 whitespace-nowrap text-center">
@@ -1175,10 +1130,10 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
                       </div>
                       <span
                         className={`text-xs font-semibold px-2 py-0.5 rounded-[4px] border ${
-                          getStatusBadge(selectedEnquiryDetail.status).className
+                          getEnquiryStatusBadge(selectedEnquiryDetail.status).className
                         }`}
                       >
-                        Current: {getStatusBadge(selectedEnquiryDetail.status).label}
+                        Current: {getEnquiryStatusBadge(selectedEnquiryDetail.status).label}
                       </span>
                     </div>
 
@@ -1220,7 +1175,7 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
                                 ) : (
                                   <ArrowRight className="w-3.5 h-3.5" />
                                 )}
-                                <span>Move to {getStatusBadge(nextStatus).label}</span>
+                                <span>Move to {getEnquiryStatusBadge(nextStatus).label}</span>
                               </button>
                             );
                           })}
@@ -1661,10 +1616,10 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
                         >
                           <div>
                             <div className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                              <span>{h.fromStatus ? getStatusBadge(h.fromStatus).label : 'Submitted'}</span>
+                              <span>{h.fromStatus ? getEnquiryStatusBadge(h.fromStatus).label : 'Submitted'}</span>
                               <ArrowRight className="w-3 h-3 text-slate-400" />
                               <span className="text-blue-600 dark:text-blue-400 font-bold">
-                                {getStatusBadge(h.toStatus).label}
+                                {getEnquiryStatusBadge(h.toStatus).label}
                               </span>
                             </div>
                             {h.note && (

@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import {
   X,
   ShieldAlert,
-  Search,
   Filter,
+  Layers,
   ChevronLeft,
   ChevronRight,
   Code,
@@ -11,27 +11,37 @@ import {
   Activity,
 } from 'lucide-react';
 import { useTheme } from '../../context/use-theme';
-import { useAdminAuditLogsQuery } from '../../api/audit';
+import { useAdminAuditLogsQuery, type AdminAuditLog } from '../../api/audit';
+import { DropdownFilter } from '../common/DropdownFilter';
+
+const ACTOR_TYPE_LABELS: Record<AdminAuditLog['actorType'], string> = {
+  super_admin: 'Super Admin',
+  customer: 'Customer',
+  vendor_member: 'Vendor Member',
+  system: 'System',
+};
 
 const ACTOR_TYPE_OPTIONS = [
   { value: '', label: 'All Actors' },
-  { value: 'super_admin', label: 'Super Admin' },
-  { value: 'customer', label: 'Customer' },
-  { value: 'vendor_member', label: 'Vendor Member' },
-  { value: 'system', label: 'System' },
+  { value: 'super_admin', label: ACTOR_TYPE_LABELS.super_admin },
+  { value: 'customer', label: ACTOR_TYPE_LABELS.customer },
+  { value: 'vendor_member', label: ACTOR_TYPE_LABELS.vendor_member },
+  { value: 'system', label: ACTOR_TYPE_LABELS.system },
 ] as const;
 
 type ActorTypeFilter = (typeof ACTOR_TYPE_OPTIONS)[number]['value'];
 
+const humanizeIdentifier = (value: string): string =>
+  value
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+
 interface AuditLogsModalProps {
-  isOpen: boolean;
   onClose: () => void;
 }
 
-export const AuditLogsModal: React.FC<AuditLogsModalProps> = ({
-  isOpen,
-  onClose,
-}) => {
+export const AuditLogsModal: React.FC<AuditLogsModalProps> = ({ onClose }) => {
   const { theme } = useTheme();
   const [page, setPage] = useState<number>(1);
   const [entityTypeFilter, setEntityTypeFilter] = useState<string>('');
@@ -41,13 +51,18 @@ export const AuditLogsModal: React.FC<AuditLogsModalProps> = ({
   const { data, isLoading } = useAdminAuditLogsQuery({
     page,
     limit: 15,
-    entityType: entityTypeFilter.trim() || undefined,
+    entityType: entityTypeFilter || undefined,
     actorType: actorTypeFilter || undefined,
   });
 
-  if (!isOpen) return null;
-
   const totalPages = data?.totalPages ?? 1;
+  const entityTypeOptions = [
+    { value: '', label: 'All Entities' },
+    ...(data?.entityTypes ?? []).map((entityType) => ({
+      value: entityType,
+      label: humanizeIdentifier(entityType),
+    })),
+  ];
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -73,7 +88,9 @@ export const AuditLogsModal: React.FC<AuditLogsModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close audit logs"
             className="p-1.5 rounded-[4px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             <X className="w-5 h-5" />
@@ -81,19 +98,16 @@ export const AuditLogsModal: React.FC<AuditLogsModalProps> = ({
         </div>
 
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-3 shrink-0 bg-slate-50/50 dark:bg-slate-900/50">
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Filter by Entity Type (e.g. enquiry, package, vendor)..."
-              value={entityTypeFilter}
-              onChange={(e) => {
-                setEntityTypeFilter(e.target.value);
-                setPage(1);
-              }}
-              className="w-full pl-9 pr-3 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
-            />
-          </div>
+          <DropdownFilter
+            label="Entity"
+            value={entityTypeFilter}
+            options={entityTypeOptions}
+            onChange={(value) => {
+              setEntityTypeFilter(value);
+              setPage(1);
+            }}
+            icon={<Layers className="w-4 h-4 text-blue-600 dark:text-blue-400" />}
+          />
 
           <div className="flex items-center gap-2">
             <Filter className="w-4 h-4 text-slate-400" />
@@ -159,7 +173,7 @@ export const AuditLogsModal: React.FC<AuditLogsModalProps> = ({
                               : 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
                           }`}
                         >
-                          {log.actorType}
+                          {ACTOR_TYPE_LABELS[log.actorType]}
                         </span>
 
                         <span className="font-semibold text-slate-900 dark:text-white">
@@ -167,7 +181,9 @@ export const AuditLogsModal: React.FC<AuditLogsModalProps> = ({
                         </span>
 
                         <span className="text-slate-400 font-mono text-[11px]">
-                          [{log.entityType}:{log.entityId.slice(0, 8)}]
+                          <span title={log.entityId}>
+                            [{log.entityType}:{log.entityId.slice(0, 8)}]
+                          </span>
                         </span>
                       </div>
 
@@ -180,6 +196,7 @@ export const AuditLogsModal: React.FC<AuditLogsModalProps> = ({
                         </span>
                         {log.changes && (
                           <button
+                            type="button"
                             onClick={() =>
                               setExpandedLogId(isExpanded ? null : log.id)
                             }

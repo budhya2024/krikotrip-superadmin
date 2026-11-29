@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { http } from '../lib/http'
 import { queryKeys } from '../lib/query-keys'
 
@@ -22,6 +22,7 @@ export interface AdminAuditLogsResponse {
   page: number
   limit: number
   totalPages: number
+  entityTypes: string[]
 }
 
 export interface AdminAuditLogsParams {
@@ -55,5 +56,6 @@ export function useAdminAuditLogsQuery(params?: AdminAuditLogsParams) {
   return useQuery({
     queryKey: queryKeys.auditLogs.list(params),
     queryFn: () => fetchAdminAuditLogs(params),
+    placeholderData: keepPreviousData,
   })
 }

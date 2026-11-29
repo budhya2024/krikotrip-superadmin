@@ -4,6 +4,8 @@ import {
   CalendarCheck2,
   IndianRupee,
   TrendingUp,
+  TrendingDown,
+  Minus,
   Users,
   Star,
   Building2,
@@ -41,11 +43,27 @@ import {
 import { useDestinationsQuery } from '../../api/destinations';
 import { useAdminPackagesQuery } from '../../api/packages';
 import { useAdminEnquiriesQuery } from '../../api/enquiries';
+import { useVendorsQuery } from '../../api/vendors';
+import { EnquiryStatusBadge } from '../common/EnquiryStatusBadge';
 import { AuditLogsModal } from './AuditLogsModal';
 
 interface DashboardViewProps {
-  onNavigate: (tab: NavigationKey) => void;
+  onNavigate: (tab: NavigationKey, focusId?: string) => void;
 }
+
+type StatTrend = 'up' | 'down' | 'neutral';
+
+const TREND_STYLES: Record<StatTrend, { icon: typeof TrendingUp; className: string }> = {
+  up: { icon: TrendingUp, className: 'text-emerald-600 dark:text-emerald-400' },
+  down: { icon: TrendingDown, className: 'text-rose-600 dark:text-rose-400' },
+  neutral: { icon: Minus, className: 'text-slate-500 dark:text-slate-400' },
+};
+
+const toTrend = (changePercent: number): StatTrend =>
+  changePercent > 0 ? 'up' : changePercent < 0 ? 'down' : 'neutral';
+
+const formatChangePercent = (changePercent: number): string =>
+  `${changePercent >= 0 ? '+' : ''}${changePercent}%`;
 
 const PERIOD_LABELS: Record<DashboardPeriod, string> = {
   today: 'Today',
@@ -71,7 +89,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const { data: destinationBookingsData } = useDashboardDestinationBookingsQuery();
   const { data: destinationsData } = useDestinationsQuery();
   const { data: recentEnquiriesData } = useAdminEnquiriesQuery({ page: 1, limit: 4 });
-  const { data: featuredPackagesData } = useAdminPackagesQuery({ limit: 3 });
+  const { data: featuredPackagesData } = useAdminPackagesQuery({
+    status: 'published',
+    featured: true,
+    limit: 3,
+  });
+  const { data: vendorsData } = useVendorsQuery({ limit: 100 });
   const { data: leadRatioData } = useDashboardLeadRatioQuery(
     selectedDestinationFilter === 'All' ? undefined : selectedDestinationFilter,
   );
@@ -79,6 +102,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const totalLeads = leadRatioData?.totalLeads ?? 0;
   const bookingsCount = leadRatioData?.confirmedBookings ?? 0;
   const inProgressCount = leadRatioData?.inProgressLeads ?? 0;
+  const pendingCount = leadRatioData?.pendingLeads ?? 0;
   const newLeadsCountState = leadRatioData?.newLeads ?? 0;
   const cancelledCount = leadRatioData?.cancelledLeads ?? 0;
   const bookingRatioPercent = (leadRatioData?.bookingRatioPercent ?? 0).toFixed(1);
@@ -95,16 +119,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       value: inProgressCount,
       color: '#0284c7',
     },
+    { name: 'Pending', value: pendingCount, color: '#f59e0b' },
     { name: 'New Inquiries', value: newLeadsCountState, color: '#6366f1' },
     { name: 'Declined / Cancelled', value: cancelledCount, color: '#f43f5e' },
   ];
+  const openLeadsCount = inProgressCount + pendingCount + newLeadsCountState;
+  const vendorNameById = new Map(
+    (vendorsData?.items ?? []).map((vendor) => [vendor.id, vendor.businessName]),
+  );
 
   const destinationDropdownOptions = [
     {
       value: 'All',
       label: 'All Destinations',
       icon: <Compass className="w-4 h-4 text-blue-600 dark:text-blue-400" />,
-      badge: `${totalLeads} Leads`,
     },
     ...(destinationsData ?? []).map((dest) => ({
       value: dest.id,
@@ -123,40 +151,45 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     ? summaryData.activeTravelers.toLocaleString('en-IN')
     : '0';
 
-  const revenueChangeText =
-    selectedPeriod === 'all'
-      ? 'All time gross'
-      : `${(summaryData?.revenueChangePercent ?? 0) >= 0 ? '+' : ''}${
-          summaryData?.revenueChangePercent ?? 0
-        }% vs prev period`;
+  const revenueChangePercent = summaryData?.revenueChangePercent ?? 0;
+  const travelersChangePercent = summaryData?.travelersChangePercent ?? 0;
 
-  const travelersChangeText = `${
-    (summaryData?.travelersChangePercent ?? 0) >= 0 ? '+' : ''
-  }${summaryData?.travelersChangePercent ?? 0}% (12m)`;
-
-  const stats = [
+  const stats: {
+    title: string;
+    value: string;
+    change: string;
+    trend: StatTrend;
+    icon: typeof IndianRupee;
+  }[] = [
     {
       title: 'Total Revenue',
       value: revenueDisplay,
-      change: revenueChangeText,
+      change:
+        selectedPeriod === 'all'
+          ? 'All time gross'
+          : `${formatChangePercent(revenueChangePercent)} vs prev period`,
+      trend: selectedPeriod === 'all' ? 'neutral' : toTrend(revenueChangePercent),
       icon: IndianRupee,
     },
     {
       title: 'Active Tour Packages',
       value: activeToursDisplay,
-      change: 'Catalog active',
+      change: 'Published on the website',
+      trend: 'neutral',
       icon: Plane,
     },
     {
       title: 'New Booking Enquiries',
       value: newEnquiriesDisplay,
       change: `${summaryData?.pendingQuotes ?? 0} needing quotes`,
+      trend: 'neutral',
       icon: CalendarCheck2,
     },
     {
       title: 'Total Active Travelers',
       value: activeTravelersDisplay,
-      change: travelersChangeText,
+      change: `${formatChangePercent(travelersChangePercent)} (12m)`,
+      trend: toTrend(travelersChangePercent),
       icon: Users,
     },
   ];
@@ -190,11 +223,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((stat, i) => {
+        {stats.map((stat) => {
           const Icon = stat.icon;
+          const TrendIcon = TREND_STYLES[stat.trend].icon;
           return (
             <div
-              key={i}
+              key={stat.title}
               className={`p-5 rounded-[4px] border ${
                 theme === 'dark'
                   ? 'bg-slate-900 border-slate-800'
@@ -212,8 +246,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
                 {stat.value}
               </div>
-              <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                <TrendingUp className="w-4 h-4" />
+              <div
+                className={`mt-2 flex items-center gap-1.5 text-xs font-semibold ${TREND_STYLES[stat.trend].className}`}
+              >
+                <TrendIcon className="w-4 h-4" />
                 <span>{stat.change}</span>
               </div>
             </div>
@@ -535,42 +571,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
 
               <div className="h-4 w-full rounded-[4px] overflow-hidden flex bg-slate-200 dark:bg-slate-700">
-                <div
-                  style={{
-                    width: `${
-                      totalLeads > 0 ? (bookingsCount / totalLeads) * 100 : 0
-                    }%`,
-                  }}
-                  className="bg-blue-600 h-full transition-all duration-300"
-                  title={`Confirmed Bookings: ${bookingsCount} (${bookingRatioPercent}%)`}
-                />
-                <div
-                  style={{
-                    width: `${
-                      totalLeads > 0 ? (inProgressCount / totalLeads) * 100 : 0
-                    }%`,
-                  }}
-                  className="bg-sky-500 h-full transition-all duration-300"
-                  title={`In Progress / With Vendor: ${inProgressCount}`}
-                />
-                <div
-                  style={{
-                    width: `${
-                      totalLeads > 0 ? (newLeadsCountState / totalLeads) * 100 : 0
-                    }%`,
-                  }}
-                  className="bg-indigo-500 h-full transition-all duration-300"
-                  title={`New Inquiries: ${newLeadsCountState}`}
-                />
-                <div
-                  style={{
-                    width: `${
-                      totalLeads > 0 ? (cancelledCount / totalLeads) * 100 : 0
-                    }%`,
-                  }}
-                  className="bg-rose-500 h-full transition-all duration-300"
-                  title={`Declined / Cancelled: ${cancelledCount}`}
-                />
+                {circleChartData.map((segment) => (
+                  <div
+                    key={segment.name}
+                    style={{
+                      width: `${totalLeads > 0 ? (segment.value / totalLeads) * 100 : 0}%`,
+                      backgroundColor: segment.color,
+                    }}
+                    className="h-full transition-all duration-300"
+                    title={`${segment.name}: ${segment.value}`}
+                  />
+                ))}
               </div>
 
               <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2 font-medium">
@@ -606,9 +617,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="p-3 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">
                 <span className="text-slate-500 block">Active in Pipeline</span>
                 <span className="text-xl font-semibold text-slate-900 dark:text-white block mt-0.5">
-                  {inProgressCount + newLeadsCountState} Leads
+                  {openLeadsCount} Leads
                 </span>
-                <span className="text-[11px] text-slate-500">With Vendors</span>
+                <span className="text-[11px] text-slate-500">New, pending or in progress</span>
               </div>
 
               <div className="p-3 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">
@@ -686,10 +697,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       : enq.estimatePaise
                       ? `₹${Math.round(enq.estimatePaise / 100).toLocaleString('en-IN')}`
                       : 'Pending Quote';
+                    const vendorName = enq.assignedVendorId
+                      ? vendorNameById.get(enq.assignedVendorId) ?? 'Assigned Partner'
+                      : null;
                     return (
                       <tr
                         key={enq.id}
-                        onClick={() => onNavigate('booking-enquiries')}
+                        onClick={() => onNavigate('booking-enquiries', enq.id)}
                         className="hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition-colors"
                       >
                         <td className="py-3.5 px-2">
@@ -707,10 +721,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         </td>
 
                         <td className="py-3.5 px-2 text-xs">
-                          {enq.assignedVendorId ? (
+                          {vendorName ? (
                             <div className="flex items-center gap-1 text-slate-700 dark:text-slate-300 font-semibold truncate max-w-[150px]">
                               <Building2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                              <span className="truncate">Assigned Partner</span>
+                              <span className="truncate">{vendorName}</span>
                             </div>
                           ) : (
                             <span className="text-slate-400 italic">Not Assigned</span>
@@ -738,19 +752,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         </td>
 
                         <td className="py-3.5 px-2">
-                          <span
-                            className={`inline-block px-2.5 py-1 rounded-[4px] text-xs font-semibold capitalize ${
-                              enq.status === 'new'
-                                ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'
-                                : enq.status === 'in_progress'
-                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                                : enq.status === 'confirmed' || enq.status === 'completed'
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                                : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
-                            }`}
-                          >
-                            {enq.status.replace(/_/g, ' ')}
-                          </span>
+                          <EnquiryStatusBadge status={enq.status} />
                         </td>
                       </tr>
                     );
@@ -774,7 +776,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 Featured Tours
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Top booked holiday packages
+                Published packages featured on the website
               </p>
             </div>
             <button
@@ -788,7 +790,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="space-y-3 mt-3">
             {(featuredPackagesData?.data ?? []).length === 0 ? (
               <div className="py-8 text-center text-xs text-slate-400">
-                No published packages found
+                No featured packages yet
               </div>
             ) : (
               (featuredPackagesData?.data ?? []).slice(0, 3).map((pkg) => (
@@ -836,10 +838,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      <AuditLogsModal
-        isOpen={isAuditModalOpen}
-        onClose={() => setIsAuditModalOpen(false)}
-      />
+      {isAuditModalOpen && (
+        <AuditLogsModal onClose={() => setIsAuditModalOpen(false)} />
+      )}
     </div>
   );
 };

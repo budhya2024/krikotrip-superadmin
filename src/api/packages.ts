@@ -177,6 +177,7 @@ export interface ListAdminPackagesParams {
   category?: PackageCategory
   travelType?: TravelType
   status?: 'all' | PackageStatus
+  featured?: boolean
   page?: number
   limit?: number
 }
@@ -205,6 +206,7 @@ export async function fetchAdminPackages(
   if (params?.category) queryParams.category = params.category
   if (params?.travelType) queryParams.travelType = params.travelType
   if (params?.status && params.status !== 'all') queryParams.status = params.status
+  if (params?.featured !== undefined) queryParams.featured = String(params.featured)
   if (params?.page) queryParams.page = String(params.page)
   if (params?.limit) queryParams.limit = String(params.limit)
 

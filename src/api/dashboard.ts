@@ -41,6 +41,7 @@ export interface DashboardLeadRatio {
   totalLeads: number
   confirmedBookings: number
   inProgressLeads: number
+  pendingLeads: number
   newLeads: number
   cancelledLeads: number
   revenuePaise: number

@@ -1968,6 +1968,7 @@ export interface paths {
                     destinationId?: string;
                     category?: "adventure" | "luxury" | "honeymoon" | "family" | "cultural";
                     travelType?: "couple" | "family" | "honeymoon" | "leisure" | "adventure" | "group";
+                    featured?: "true" | "false";
                     page: number;
                     limit: number;
                 };

@@ -52,9 +52,7 @@ export const AdminLayout: React.FC = () => {
     switch (currentTab) {
       case 'dashboard':
         return (
-          <DashboardView
-            onNavigate={(tab) => handleSelectTab(tab)}
-          />
+          <DashboardView onNavigate={handleSelectTab} />
         );
       case 'home-page':
         return <HomePageView />;
