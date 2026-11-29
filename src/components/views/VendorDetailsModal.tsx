@@ -20,6 +20,7 @@ import {
 import { useTheme } from '../../context/use-theme';
 import {
   useCreateVendorPayoutMutation,
+  useUpdateVendorPayoutMutation,
   useUpdateVendorPortalAccessMutation,
   useVendorCompletedToursQuery,
   useVendorDetailQuery,
@@ -27,6 +28,7 @@ import {
   type AdminVendorDetail,
   type VendorPayoutStatus,
 } from '../../api/vendors';
+import { toUserMessage } from '../../lib/api-error';
 import { getDestinationBadgeStyle } from '../../lib/destinations';
 
 interface VendorDetailsModalProps {
@@ -35,6 +37,14 @@ interface VendorDetailsModalProps {
   vendorId: string | null;
   onOpenDestModal?: (vendor: AdminVendorDetail) => void;
 }
+
+const PAYOUT_STATUS_BADGES: Record<VendorPayoutStatus, string> = {
+  pending: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+  processing: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
+  paid: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+  failed: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300',
+  cancelled: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+};
 
 export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
   isOpen,
@@ -62,6 +72,7 @@ export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
 
   const togglePortalAccessMutation = useUpdateVendorPortalAccessMutation();
   const createPayoutMutation = useCreateVendorPayoutMutation();
+  const updatePayoutMutation = useUpdateVendorPayoutMutation();
 
   if (!isOpen || !vendorId) return null;
 
@@ -93,7 +104,7 @@ export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
           amountPaise: Math.round(payoutAmount * 100),
           status: payoutStatus,
           reference: payoutReference.trim() || null,
-          paidAt: payoutDate ? new Date(payoutDate).toISOString() : null,
+          paidAt: payoutStatus === 'paid' && payoutDate ? new Date(payoutDate).toISOString() : null,
           notes: payoutNotes.trim() || null,
         },
       });
@@ -102,8 +113,8 @@ export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
       setPayoutReference('');
       setPayoutNotes('');
       setPayoutDate('');
-    } catch {
-      setPayoutError('Failed to record vendor payout');
+    } catch (error: unknown) {
+      setPayoutError(toUserMessage(error));
     }
   };
 
@@ -651,10 +662,14 @@ export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
                         </label>
                         <input
                           type="date"
-                          value={payoutDate}
+                          value={payoutStatus === 'paid' ? payoutDate : ''}
+                          disabled={payoutStatus !== 'paid'}
                           onChange={(e) => setPayoutDate(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                          className="w-full px-2.5 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white disabled:opacity-50"
                         />
+                        {payoutStatus === 'paid' && !payoutDate && (
+                          <span className="text-[10px] text-slate-400">Defaults to today</span>
+                        )}
                       </div>
 
                       <div className="col-span-2">
@@ -704,12 +719,7 @@ export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
                               ₹{(p.amountPaise / 100).toLocaleString('en-IN')}
                             </span>
                             <span
-                              className={`px-2 py-0.5 text-[10px] font-semibold rounded-[4px] capitalize ${p.status === 'paid'
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                                : p.status === 'processing'
-                                  ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'
-                                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                                }`}
+                              className={`px-2 py-0.5 text-[10px] font-semibold rounded-[4px] capitalize ${PAYOUT_STATUS_BADGES[p.status]}`}
                             >
                               {p.status}
                             </span>
@@ -726,11 +736,27 @@ export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
                           )}
                         </div>
 
-                        <div className="text-right text-[11px] text-slate-400">
+                        <div className="text-right text-[11px] text-slate-400 space-y-1">
                           {p.paidAt ? (
-                            <span>Paid {new Date(p.paidAt).toLocaleDateString()}</span>
+                            <span className="block">Paid {new Date(p.paidAt).toLocaleDateString()}</span>
                           ) : (
-                            <span>Created {new Date(p.createdAt).toLocaleDateString()}</span>
+                            <span className="block">Created {new Date(p.createdAt).toLocaleDateString()}</span>
+                          )}
+                          {(p.status === 'pending' || p.status === 'processing') && vendorId && (
+                            <button
+                              type="button"
+                              disabled={updatePayoutMutation.isPending}
+                              onClick={() =>
+                                updatePayoutMutation.mutate({
+                                  vendorId,
+                                  payoutId: p.id,
+                                  input: { status: 'paid', paidAt: new Date().toISOString() },
+                                })
+                              }
+                              className="px-2 py-1 rounded-[4px] bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold disabled:opacity-50 cursor-pointer"
+                            >
+                              Mark as Paid
+                            </button>
                           )}
                         </div>
                       </div>

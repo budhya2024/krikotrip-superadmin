@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useDeferredValue, useState } from 'react';
+import { toUserMessage } from '../../lib/api-error';
 import {
   Search,
   Plus,
@@ -108,8 +109,9 @@ export const VendorPortalView: React.FC = () => {
   const destinationsQuery = useDestinationsQuery();
   const destinationsList = destinationsQuery.data || [];
 
+  const deferredSearch = useDeferredValue(searchQuery.trim());
   const vendorsQuery = useVendorsQuery({
-    search: searchQuery.trim() || undefined,
+    search: deferredSearch || undefined,
     status: mapStatusToApi(statusTab),
     category: mapCategoryToApi(categoryFilter),
     destinationId: destinationFilter === 'All' ? undefined : destinationFilter,
@@ -187,8 +189,8 @@ export const VendorPortalView: React.FC = () => {
         email: created.email,
         destinations: created.assignedDestinations,
       });
-    } catch {
-      setFormError('Failed to register vendor. Check if email or code is already in use.');
+    } catch (error: unknown) {
+      setFormError(toUserMessage(error));
     }
   };
 
@@ -201,13 +203,12 @@ export const VendorPortalView: React.FC = () => {
     setSelectedDestIds(vendor.territories ? vendor.territories.map((t) => t.id) : []);
   };
 
-  const handleSaveDestinations = async () => {
+  const handleSaveDestinations = () => {
     if (!editingVendorForDest) return;
-    await updateTerritoriesMutation.mutateAsync({
-      id: editingVendorForDest.id,
-      destinationIds: selectedDestIds,
-    });
-    setEditingVendorForDest(null);
+    updateTerritoriesMutation.mutate(
+      { id: editingVendorForDest.id, destinationIds: selectedDestIds },
+      { onSuccess: () => setEditingVendorForDest(null) },
+    );
   };
 
   const handleOpenDetails = (id: string) => {
@@ -215,10 +216,9 @@ export const VendorPortalView: React.FC = () => {
     setIsDetailsModalOpen(true);
   };
 
-  const handleConfirmDelete = async () => {
+  const handleConfirmDelete = () => {
     if (!deleteTargetVendor) return;
-    await deleteVendorMutation.mutateAsync(deleteTargetVendor.id);
-    setDeleteTargetVendor(null);
+    deleteVendorMutation.mutate(deleteTargetVendor.id);
   };
 
   const categories = [
