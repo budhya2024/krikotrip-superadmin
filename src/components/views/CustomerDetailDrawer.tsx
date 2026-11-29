@@ -109,6 +109,9 @@ export const CustomerDetailDrawer: React.FC<CustomerDetailDrawerProps> = ({ user
 
             <form onSubmit={handleAdjust} className="rounded-[4px] border border-slate-200 dark:border-slate-800 p-4 space-y-3">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Adjust loyalty points</h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Use this to correct a balance. Deductions also lower lifetime points, so the tier may drop.
+              </p>
               {formError && (
                 <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
                   {formError}
