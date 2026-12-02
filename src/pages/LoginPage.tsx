@@ -23,12 +23,13 @@ const SIGN_IN_METHODS: { value: SignInMethod; label: string }[] = [
 ]
 
 export function LoginPage() {
-  const { signIn, isAuthenticated, isLoading } = useAuth()
+  const { signIn, isAuthenticated, isLoading, emailCodesEnabled } = useAuth()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const [showPassword, setShowPassword] = useState(false)
   const [authError, setAuthError] = useState<string | null>(null)
   const [method, setMethod] = useState<SignInMethod>('password')
+  const activeMethod: SignInMethod = emailCodesEnabled ? method : 'password'
 
   const handleMethodChange = (next: SignInMethod) => {
     setAuthError(null)
@@ -98,6 +99,7 @@ export function LoginPage() {
             </div>
           )}
 
+          {emailCodesEnabled && (
           <div
             role="tablist"
             aria-label="Sign-in method"
@@ -120,8 +122,9 @@ export function LoginPage() {
               </button>
             ))}
           </div>
+          )}
 
-          {method === 'code' ? (
+          {activeMethod === 'code' ? (
             <EmailCodeSignInForm
               onSignedIn={() => navigate(safeRedirect, { replace: true })}
               onError={setAuthError}
@@ -168,12 +171,14 @@ export function LoginPage() {
                   >
                     Password
                   </label>
-                  <Link
-                    to="/forgot-password"
-                    className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
-                  >
-                    Forgot password?
-                  </Link>
+                  {emailCodesEnabled && (
+                    <Link
+                      to="/forgot-password"
+                      className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
+                    >
+                      Forgot password?
+                    </Link>
+                  )}
                 </div>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">

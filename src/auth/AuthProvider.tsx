@@ -8,40 +8,31 @@ import {
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { fetchAdminSession, type AdminUser } from '../api/admin'
+import {
+  fetchAuthConfig,
+  requestSignInCode,
+  signInWithEmailCode,
+  signInWithPassword,
+  signOutAdmin,
+} from '../api/auth'
 import { ApiError } from '../lib/api-error'
 import { env } from '../config/env'
-import { clearAccessToken } from '../lib/access-token'
-import { authClient, runAuthCall, type AuthClientError } from '../lib/auth-client'
 import { queryClient } from '../lib/query-client'
+import { onSessionExpired } from '../lib/session-events'
 import { AuthContext, type SignInResult } from './auth-context'
 
 const IDLE_WARNING_TOAST_ID = 'idle-warning-toast'
-const CONNECTION_ERROR = 'Unable to connect to authentication server.'
+const CONNECTION_ERROR = 'Unable to reach the server. Please try again.'
 const TOO_MANY_ATTEMPTS = 'Too many attempts. Please try again later.'
 
-const errorText = (error: AuthClientError): string => error.message?.toLowerCase() ?? ''
-
-const isRateLimited = (error: AuthClientError): boolean => {
-  const message = errorText(error)
-  return error.status === 429 || message.includes('too many') || message.includes('rate limit')
-}
-
-const describePasswordSignInError = (error: AuthClientError): string => {
-  const message = errorText(error)
-  if (isRateLimited(error)) return TOO_MANY_ATTEMPTS
-  if (message.includes('not verified')) return 'Your email address has not been verified.'
-  if (message.includes('invalid') || message.includes('credential') || message.includes('password')) {
-    return 'Invalid email or password.'
-  }
-  return error.message || 'Failed to sign in. Please try again.'
-}
-
-const describeCodeSignInError = (error: AuthClientError): string => {
-  const message = errorText(error)
-  if (isRateLimited(error)) return TOO_MANY_ATTEMPTS
-  if (message.includes('expired')) return 'This code has expired. Request a new one.'
-  if (message.includes('invalid') || message.includes('otp') || message.includes('code')) {
-    return 'Invalid code. Check the latest email and try again.'
+const describeSignInError = (error: unknown, invalidMessage: string): string => {
+  if (!(error instanceof ApiError)) return CONNECTION_ERROR
+  if (error.statusCode === 429) return TOO_MANY_ATTEMPTS
+  if (error.statusCode === 401) return invalidMessage
+  if (error.statusCode === 403) {
+    return error.message === 'Super admin access required'
+      ? 'This account is not authorized to access the admin panel.'
+      : error.message
   }
   return error.message || 'Failed to sign in. Please try again.'
 }
@@ -58,13 +49,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     lastActivityRef.current = Date.now()
   }, [])
 
+  const [emailCodesEnabled, setEmailCodesEnabled] = useState(false)
+
+  const clearLocalSession = useCallback(() => {
+    queryClient.clear()
+    setAdminUser(null)
+    toast.dismiss(IDLE_WARNING_TOAST_ID)
+  }, [])
+
   const refreshSession = useCallback(async () => {
     try {
-      const user = await fetchAdminSession()
-      setAdminUser(user)
+      setAdminUser(await fetchAdminSession())
     } catch (err: unknown) {
       if (err instanceof ApiError && err.statusCode === 401) {
-        clearAccessToken()
         setAdminUser(null)
       }
       throw err
@@ -73,35 +70,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     try {
-      await authClient.signOut()
+      await signOutAdmin()
     } catch (err: unknown) {
       void err
     } finally {
-      clearAccessToken()
-      queryClient.clear()
-      setAdminUser(null)
-      toast.dismiss(IDLE_WARNING_TOAST_ID)
+      clearLocalSession()
       navigate('/login')
     }
-  }, [navigate])
+  }, [clearLocalSession, navigate])
 
   const completeAdminSignIn = useCallback(async (): Promise<SignInResult> => {
     try {
-      const user = await fetchAdminSession()
-      setAdminUser(user)
+      setAdminUser(await fetchAdminSession())
       lastActivityRef.current = Date.now()
       warningShownRef.current = false
       return { success: true }
-    } catch (sessionErr: unknown) {
-      await authClient.signOut()
-      clearAccessToken()
+    } catch {
+      await signOutAdmin().catch(() => undefined)
       setAdminUser(null)
-      if (sessionErr instanceof ApiError && sessionErr.statusCode === 403) {
-        return {
-          success: false,
-          error: 'This account is not authorized to access the admin panel.',
-        }
-      }
       return { success: false, error: 'Unable to verify administrator access.' }
     }
   }, [])
@@ -109,74 +95,55 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (email: string, password: string): Promise<SignInResult> => {
       try {
-        const { error } = await runAuthCall(() => authClient.signIn.email({ email, password }))
-        if (error) {
-          return { success: false, error: describePasswordSignInError(error) }
-        }
-        return await completeAdminSignIn()
-      } catch {
-        return { success: false, error: CONNECTION_ERROR }
+        await signInWithPassword(email, password)
+      } catch (error: unknown) {
+        return { success: false, error: describeSignInError(error, 'Invalid email or password.') }
       }
+      return completeAdminSignIn()
     },
     [completeAdminSignIn],
   )
 
   const sendSignInCode = useCallback(async (email: string): Promise<SignInResult> => {
     try {
-      const { error } = await runAuthCall(() =>
-        authClient.emailOtp.sendVerificationOtp({ email, type: 'sign-in' }),
-      )
-      if (error && isRateLimited(error)) {
-        return { success: false, error: TOO_MANY_ATTEMPTS }
-      }
+      await requestSignInCode(email)
       return { success: true }
-    } catch {
-      return { success: false, error: CONNECTION_ERROR }
+    } catch (error: unknown) {
+      return { success: false, error: describeSignInError(error, 'Unable to send a code right now.') }
     }
   }, [])
 
   const signInWithCode = useCallback(
     async (email: string, code: string): Promise<SignInResult> => {
       try {
-        const { error } = await runAuthCall(() => authClient.signIn.emailOtp({ email, otp: code }))
-        if (error) {
-          return { success: false, error: describeCodeSignInError(error) }
+        await signInWithEmailCode(email, code)
+      } catch (error: unknown) {
+        return {
+          success: false,
+          error: describeSignInError(error, 'Invalid or expired code. Check the latest email and try again.'),
         }
-        return await completeAdminSignIn()
-      } catch {
-        return { success: false, error: CONNECTION_ERROR }
       }
+      return completeAdminSignIn()
     },
     [completeAdminSignIn],
   )
+
+  useEffect(() => onSessionExpired(clearLocalSession), [clearLocalSession])
 
   useEffect(() => {
     let isMounted = true
 
     async function initSession() {
-      try {
-        const sessionRes = await authClient.getSession()
-        if (sessionRes?.data?.user) {
-          const user = await fetchAdminSession()
-          if (isMounted) {
-            setAdminUser(user)
-            lastActivityRef.current = Date.now()
-          }
-        } else {
-          if (isMounted) {
-            setAdminUser(null)
-          }
-        }
-      } catch {
-        if (isMounted) {
-          clearAccessToken()
-          setAdminUser(null)
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoading(false)
-        }
+      const [config, session] = await Promise.allSettled([fetchAuthConfig(), fetchAdminSession()])
+      if (!isMounted) return
+      setEmailCodesEnabled(config.status === 'fulfilled' && config.value.emailCodes)
+      if (session.status === 'fulfilled') {
+        setAdminUser(session.value)
+        lastActivityRef.current = Date.now()
+      } else {
+        setAdminUser(null)
       }
+      setIsLoading(false)
     }
 
     void initSession()
@@ -240,6 +207,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         adminUser,
         isLoading,
         isAuthenticated,
+        emailCodesEnabled,
         signIn,
         sendSignInCode,
         signInWithCode,

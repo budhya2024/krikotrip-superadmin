@@ -26,8 +26,12 @@ import {
 import type { AgencySettings } from '../../types';
 import { useTheme } from '../../context/use-theme';
 import { useAuth } from '../../auth/use-auth';
-import { authClient, runAuthCall } from '../../lib/auth-client';
-import { toUserMessage } from '../../lib/api-error';
+import { ApiError, toUserMessage } from '../../lib/api-error';
+import {
+  changeAdminPassword,
+  confirmAdminEmailChange,
+  requestAdminEmailChange,
+} from '../../api/auth';
 import { updateAdminProfile } from '../../api/admin';
 import { uploadAdminImage } from '../../api/media';
 import {
@@ -37,6 +41,9 @@ import {
   type LoyaltyTierConfig,
 } from '../../api/settings';
 import brandLogo from '../../assets/images/brand-logo.png';
+
+const authErrorMessage = (error: unknown, fallback: string): string =>
+  error instanceof ApiError && error.message ? error.message : fallback;
 
 interface SettingsViewProps {
   settings?: AgencySettings;
@@ -50,7 +57,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSaveSettings,
 }) => {
   const { theme, setTheme } = useTheme();
-  const { adminUser, refreshSession } = useAuth();
+  const { adminUser, refreshSession, emailCodesEnabled } = useAuth();
   const [activeTab, setActiveTab] = useState<SettingsTab>('profile-security');
 
   const { data: serverSettings, isLoading: isSettingsLoading } = useAdminSettingsQuery();
@@ -156,6 +163,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const [emailChangeCode, setEmailChangeCode] = useState('');
   const [isChangingEmail, setIsChangingEmail] = useState(false);
   const [emailChangeSuccess, setEmailChangeSuccess] = useState('');
   const [emailChangeError, setEmailChangeError] = useState('');
@@ -229,10 +238,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     e.preventDefault();
     setProfileError('');
     try {
-      if (adminName && adminName !== adminUser?.name) {
-        await authClient.updateUser({ name: adminName });
-      }
-      await updateAdminProfile({ phone: adminPhone || null });
+      const trimmedName = adminName.trim();
+      await updateAdminProfile({
+        ...(trimmedName && trimmedName !== adminUser?.name ? { name: trimmedName } : {}),
+        phone: adminPhone || null,
+      });
       await refreshSession();
       setProfileSavedSuccess(true);
       setTimeout(() => setProfileSavedSuccess(false), 3000);
@@ -262,35 +272,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
 
     try {
-      const res = await runAuthCall(() =>
-        authClient.changePassword({
-          currentPassword,
-          newPassword,
-          revokeOtherSessions: true,
-        }),
-      );
-
-      if (res?.error) {
-        const isWrongCurrentPassword =
-          res.error.status === 401 ||
-          res.error.code === 'INVALID_PASSWORD' ||
-          /invalid (email or )?password/i.test(res.error.message ?? '');
-        setPasswordError(
-          isWrongCurrentPassword
-            ? 'Current password is incorrect.'
-            : res.error.message || 'Failed to update password.',
-        );
-        return;
-      }
-
+      await changeAdminPassword(currentPassword, newPassword);
       setPasswordSuccess(true);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
       setTimeout(() => setPasswordSuccess(false), 4000);
-    } catch {
-      setPasswordError('Unable to update password. Please check your credentials.');
+    } catch (error: unknown) {
+      setPasswordError(
+        error instanceof ApiError && error.statusCode === 401
+          ? 'Current password is incorrect.'
+          : authErrorMessage(error, 'Unable to update password. Please try again.'),
+      );
     }
+  };
+
+  const resetEmailChange = () => {
+    setPendingEmail(null);
+    setEmailChangeCode('');
+    setNewAdminEmail('');
   };
 
   const handleEmailChangeSubmit = async (e: React.FormEvent) => {
@@ -298,12 +298,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setEmailChangeError('');
     setEmailChangeSuccess('');
 
+    if (pendingEmail) {
+      setIsChangingEmail(true);
+      try {
+        const user = await confirmAdminEmailChange(pendingEmail, emailChangeCode.trim());
+        await refreshSession();
+        setAdminEmail(user.email);
+        setEmailChangeSuccess(`Your admin email is now ${user.email}.`);
+        resetEmailChange();
+      } catch (error: unknown) {
+        setEmailChangeError(authErrorMessage(error, 'Invalid or expired code. Please try again.'));
+      } finally {
+        setIsChangingEmail(false);
+      }
+      return;
+    }
+
     const targetEmail = newAdminEmail.trim().toLowerCase();
     if (!targetEmail || !targetEmail.includes('@')) {
       setEmailChangeError('Please enter a valid email address.');
       return;
     }
-
     if (targetEmail === adminEmail.toLowerCase()) {
       setEmailChangeError('New email cannot be the same as your current email.');
       return;
@@ -311,22 +326,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
     setIsChangingEmail(true);
     try {
-      const res = await authClient.changeEmail({
-        newEmail: targetEmail,
-        callbackURL: window.location.origin + '/admin',
-      });
-
-      if (res?.error) {
-        setEmailChangeError(res.error.message || 'Failed to request email change.');
-        return;
-      }
-
-      setEmailChangeSuccess(
-        `Verification email sent to ${targetEmail}. Please check your inbox to confirm the change.`,
-      );
-      setNewAdminEmail('');
-    } catch {
-      setEmailChangeError('Unable to send email change verification. Please try again.');
+      await requestAdminEmailChange(targetEmail);
+      setPendingEmail(targetEmail);
+      setEmailChangeSuccess(`We sent a 6-digit code to ${targetEmail}. Enter it below to confirm the change.`);
+    } catch (error: unknown) {
+      setEmailChangeError(authErrorMessage(error, 'Unable to send the confirmation code. Please try again.'));
     } finally {
       setIsChangingEmail(false);
     }
@@ -766,7 +770,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <div>
                   <h3 className="font-semibold text-base">Change Admin Email</h3>
                   <p className="text-xs text-slate-500">
-                    Update your primary super admin login address via email verification
+                    {emailCodesEnabled
+                      ? 'Confirm the new address with a code sent to it'
+                      : 'Available once email delivery is set up'}
                   </p>
                 </div>
               </div>
@@ -786,6 +792,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             )}
 
+            {emailCodesEnabled && (
             <form onSubmit={handleEmailChangeSubmit} className="space-y-4">
               <div>
                 <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300 text-xs">
@@ -796,7 +803,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     type="email"
                     required
                     placeholder="new-admin@krikotrips.com"
-                    value={newAdminEmail}
+                    value={pendingEmail ?? newAdminEmail}
+                    disabled={pendingEmail !== null}
                     onChange={(e) => setNewAdminEmail(e.target.value)}
                     className={`w-full p-2.5 text-xs sm:text-sm rounded-[4px] border outline-none ${theme === 'dark'
                       ? 'bg-slate-800 border-slate-700 text-white focus:border-blue-500'
@@ -804,15 +812,45 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       }`}
                   />
                   <p className="text-3xs text-slate-400 mt-1">
-                    A confirmation link will be delivered to the new email address before the update takes effect.
+                    The change takes effect only after you enter the code sent to the new address.
                   </p>
                 </div>
               </div>
 
+              {pendingEmail && (
+                <div>
+                  <label htmlFor="email-change-code" className="block font-semibold mb-1 text-slate-700 dark:text-slate-300 text-xs">
+                    Confirmation Code *
+                  </label>
+                  <div className="max-w-md flex items-center gap-3">
+                    <input
+                      id="email-change-code"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      required
+                      value={emailChangeCode}
+                      onChange={(e) => setEmailChangeCode(e.target.value.replace(/\D/g, ''))}
+                      className={`w-40 p-2.5 text-sm tracking-[0.4em] rounded-[4px] border outline-none ${theme === 'dark'
+                        ? 'bg-slate-800 border-slate-700 text-white focus:border-blue-500'
+                        : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-blue-600'
+                        }`}
+                    />
+                    <button
+                      type="button"
+                      onClick={resetEmailChange}
+                      className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                    >
+                      Use a different email
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="flex justify-start pt-1">
                 <button
                   type="submit"
-                  disabled={isChangingEmail || !newAdminEmail}
+                  disabled={isChangingEmail || (pendingEmail ? emailChangeCode.length !== 6 : !newAdminEmail)}
                   className="flex items-center gap-2 px-5 py-2 rounded-[4px] text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-colors cursor-pointer shadow-xs disabled:opacity-50"
                 >
                   {isChangingEmail ? (
@@ -820,10 +858,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   ) : (
                     <Mail className="w-4 h-4" />
                   )}
-                  <span>{isChangingEmail ? 'Sending Link...' : 'Send Verification Email'}</span>
+                  <span>
+                    {isChangingEmail
+                      ? 'Please wait...'
+                      : pendingEmail
+                        ? 'Confirm Email Change'
+                        : 'Send Confirmation Code'}
+                  </span>
                 </button>
               </div>
             </form>
+            )}
           </div>
         </div>
       )}

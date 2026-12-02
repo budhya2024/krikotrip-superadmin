@@ -11,5 +11,3 @@ export const env: Env = envSchema.parse({
   VITE_API_URL: import.meta.env.VITE_API_URL || 'http://localhost:4000',
   VITE_IDLE_TIMEOUT_MINUTES: import.meta.env.VITE_IDLE_TIMEOUT_MINUTES || 30,
 })
-
-export const AUTH_PROXY_PATH = '/neon-auth'

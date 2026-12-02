@@ -1,27 +1,40 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios'
 import { env } from '../config/env'
-import { clearAccessToken, getAccessToken } from './access-token'
 import { ApiError } from './api-error'
+import { notifySessionExpired } from './session-events'
 
 interface ExtendedAxiosRequestConfig extends InternalAxiosRequestConfig {
   _retry?: boolean
 }
 
+const apiBaseUrl = `${env.VITE_API_URL}/api/v1`
+const refreshPath = '/auth/admin/refresh'
+
 export const http = axios.create({
-  baseURL: `${env.VITE_API_URL}/api/v1`,
+  baseURL: apiBaseUrl,
   headers: {
     'Content-Type': 'application/json',
   },
+  withCredentials: true,
   timeout: 15_000,
 })
 
-http.interceptors.request.use(async (config) => {
-  const token = await getAccessToken()
-  if (token) {
-    config.headers.set('Authorization', `Bearer ${token}`)
-  }
-  return config
-})
+const refreshClient = axios.create({ baseURL: apiBaseUrl, withCredentials: true, timeout: 15_000 })
+
+let refreshInFlight: Promise<boolean> | null = null
+
+const refreshAdminSession = (): Promise<boolean> => {
+  refreshInFlight ??= refreshClient
+    .post(refreshPath)
+    .then(() => true)
+    .catch(() => false)
+    .finally(() => {
+      refreshInFlight = null
+    })
+  return refreshInFlight
+}
+
+const isAuthEndpoint = (url: string | undefined): boolean => Boolean(url?.startsWith('/auth/'))
 
 http.interceptors.response.use(
   (response) => {
@@ -34,14 +47,17 @@ http.interceptors.response.use(
     if (axios.isAxiosError(error) && error.response) {
       const originalRequest = error.config as ExtendedAxiosRequestConfig | undefined
 
-      if (error.response.status === 401 && originalRequest && !originalRequest._retry) {
+      if (
+        error.response.status === 401 &&
+        originalRequest &&
+        !originalRequest._retry &&
+        !isAuthEndpoint(originalRequest.url)
+      ) {
         originalRequest._retry = true
-        const newToken = await getAccessToken(true)
-        if (newToken) {
-          originalRequest.headers.set('Authorization', `Bearer ${newToken}`)
+        if (await refreshAdminSession()) {
           return http(originalRequest)
         }
-        clearAccessToken()
+        notifySessionExpired()
       }
 
       const errorBody = error.response.data?.error

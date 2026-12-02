@@ -13,11 +13,13 @@ import {
   ShieldAlert,
   XCircle,
 } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import brandLogo from '../assets/images/brand-logo.png'
-import { authClient, runAuthCall } from '../lib/auth-client'
+import { requestPasswordReset, resetPasswordWithCode } from '../api/auth'
+import { useAuth } from '../auth/use-auth'
+import { ApiError } from '../lib/api-error'
 
 const step1Schema = z.object({
   email: z.string().trim().min(1, 'Email is required').email('Please enter a valid email address'),
@@ -46,6 +48,7 @@ type Step2FormValues = z.infer<typeof step2Schema>
 
 export function ForgotPasswordPage() {
   const navigate = useNavigate()
+  const { emailCodesEnabled, isLoading: isAuthLoading } = useAuth()
   const [step, setStep] = useState<1 | 2>(1)
   const [submittedEmail, setSubmittedEmail] = useState('')
   const [authError, setAuthError] = useState<string | null>(null)
@@ -97,10 +100,7 @@ export function ForgotPasswordPage() {
   const onSendOtp = async (values: Step1FormValues) => {
     setAuthError(null)
     try {
-      await authClient.emailOtp.sendVerificationOtp({
-        email: values.email,
-        type: 'forget-password',
-      })
+      await requestPasswordReset(values.email)
     } catch (err: unknown) {
       void err
     } finally {
@@ -116,10 +116,7 @@ export function ForgotPasswordPage() {
     }
     setAuthError(null)
     try {
-      await authClient.emailOtp.sendVerificationOtp({
-        email: submittedEmail,
-        type: 'forget-password',
-      })
+      await requestPasswordReset(submittedEmail)
       setResendCooldown(30)
       toast.info('Verification code resent if account exists.')
     } catch {
@@ -130,33 +127,24 @@ export function ForgotPasswordPage() {
   const onResetPassword = async (values: Step2FormValues) => {
     setAuthError(null)
     try {
-      const res = await runAuthCall(() =>
-        authClient.emailOtp.resetPassword({
-          email: submittedEmail,
-          otp: values.otp,
-          password: values.password,
-        }),
-      )
-
-      if (res?.error) {
-        const msg = res.error.message?.toLowerCase() ?? ''
-        if (msg.includes('invalid') || msg.includes('otp') || msg.includes('code')) {
-          setAuthError('Invalid or expired verification code.')
-          return
-        }
-        if (msg.includes('rate limit') || msg.includes('too many')) {
-          setAuthError('Too many attempts. Please try again later.')
-          return
-        }
-        setAuthError(res.error.message || 'Failed to reset password.')
-        return
-      }
-
+      await resetPasswordWithCode(submittedEmail, values.otp, values.password)
       toast.success('Password updated successfully. Please sign in.')
       navigate('/login')
-    } catch {
-      setAuthError('Unable to reset password. Please check your connection.')
+    } catch (error: unknown) {
+      if (!(error instanceof ApiError)) {
+        setAuthError('Unable to reset password. Please check your connection.')
+      } else if (error.statusCode === 401) {
+        setAuthError('Invalid or expired verification code.')
+      } else if (error.statusCode === 429) {
+        setAuthError('Too many attempts. Please try again later.')
+      } else {
+        setAuthError(error.message || 'Failed to reset password.')
+      }
     }
+  }
+
+  if (!isAuthLoading && !emailCodesEnabled) {
+    return <Navigate to="/login" replace />
   }
 
   return (

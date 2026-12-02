@@ -10,6 +10,7 @@ export interface AuthContextValue {
   adminUser: AdminUser | null
   isLoading: boolean
   isAuthenticated: boolean
+  emailCodesEnabled: boolean
   signIn: (email: string, password: string) => Promise<SignInResult>
   sendSignInCode: (email: string) => Promise<SignInResult>
   signInWithCode: (email: string, code: string) => Promise<SignInResult>
