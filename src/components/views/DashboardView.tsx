@@ -14,7 +14,6 @@ import {
   Sparkles,
   MapPin,
   Compass,
-  ShieldAlert,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -45,7 +44,6 @@ import { useAdminPackagesQuery } from '../../api/packages';
 import { useAdminEnquiriesQuery } from '../../api/enquiries';
 import { useVendorsQuery } from '../../api/vendors';
 import { EnquiryStatusBadge } from '../common/EnquiryStatusBadge';
-import { AuditLogsModal } from './AuditLogsModal';
 
 interface DashboardViewProps {
   onNavigate: (tab: NavigationKey, focusId?: string) => void;
@@ -82,7 +80,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [chartMonths, setChartMonths] = useState<number>(6);
   const [selectedDestinationFilter, setSelectedDestinationFilter] =
     useState<string>('All');
-  const [isAuditModalOpen, setIsAuditModalOpen] = useState<boolean>(false);
 
   const { data: summaryData } = useDashboardSummaryQuery(selectedPeriod);
   const { data: revenueSeriesData } = useDashboardRevenueSeriesQuery(chartMonths);
@@ -212,14 +209,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </button>
           ))}
         </div>
-
-        <button
-          onClick={() => setIsAuditModalOpen(true)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors shadow-sm self-start sm:self-auto"
-        >
-          <ShieldAlert className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-          <span>Audit Logs</span>
-        </button>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -837,10 +826,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
       </div>
-
-      {isAuditModalOpen && (
-        <AuditLogsModal onClose={() => setIsAuditModalOpen(false)} />
-      )}
     </div>
   );
 };

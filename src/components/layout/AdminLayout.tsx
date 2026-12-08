@@ -8,12 +8,10 @@ import { HomePageView } from '../views/HomePageView';
 import { ManageTourView } from '../views/ManageTourView';
 import { BookingEnquiryView } from '../views/BookingEnquiryView';
 import { VendorPortalView } from '../views/VendorPortalView';
-import { CustomersView } from '../views/CustomersView';
 import { ReviewsManagementView } from '../views/ReviewsManagementView';
 import { BlogView } from '../views/BlogView';
 import { GalleryView } from '../views/GalleryView';
 import { ContactView } from '../views/ContactView';
-import { NewsletterView } from '../views/NewsletterView';
 import { ChatbotView } from '../views/ChatbotView';
 import { SettingsView } from '../views/SettingsView';
 import { useTheme } from '../../context/use-theme';
@@ -65,8 +63,6 @@ export const AdminLayout: React.FC = () => {
         );
       case 'booking-enquiries':
         return <BookingEnquiryView />;
-      case 'customers':
-        return <CustomersView />;
       case 'vendors':
         return <VendorPortalView />;
       case 'reviews':
@@ -77,8 +73,6 @@ export const AdminLayout: React.FC = () => {
         return <GalleryView />;
       case 'contact':
         return <ContactView />;
-      case 'newsletter':
-        return <NewsletterView />;
       case 'chatbot':
         return <ChatbotView />;
       case 'settings':

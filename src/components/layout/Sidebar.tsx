@@ -66,11 +66,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       iconName: 'CalendarCheck2',
     },
     {
-      id: 'customers',
-      label: 'Customers',
-      iconName: 'Users',
-    },
-    {
       id: 'vendors',
       label: 'Vendor Portal',
       iconName: 'Building2',
@@ -94,11 +89,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       id: 'contact',
       label: 'Contact us',
       iconName: 'Mail',
-    },
-    {
-      id: 'newsletter',
-      label: 'Newsletter',
-      iconName: 'Newspaper',
     },
     {
       id: 'chatbot',

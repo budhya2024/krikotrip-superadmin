@@ -78,23 +78,10 @@ export const queryKeys = {
     list: (filters?: Record<string, unknown>) => ['contacts', 'list', filters] as const,
     detail: (id: string) => ['contacts', 'detail', id] as const,
   },
-  newsletter: {
-    all: ['newsletter'] as const,
-    list: (filters?: Record<string, unknown>) => ['newsletter', 'list', filters] as const,
-  },
-  customers: {
-    all: ['customers'] as const,
-    list: (filters?: Record<string, unknown>) => ['customers', 'list', filters] as const,
-    detail: (id: string) => ['customers', 'detail', id] as const,
-  },
   settings: ['settings'] as const,
   notifications: {
     all: ['notifications'] as const,
     list: (params?: unknown) => ['notifications', 'list', params] as const,
     unreadCount: ['notifications', 'unread-count'] as const,
-  },
-  auditLogs: {
-    all: ['audit-logs'] as const,
-    list: (params?: unknown) => ['audit-logs', 'list', params] as const,
   },
 }

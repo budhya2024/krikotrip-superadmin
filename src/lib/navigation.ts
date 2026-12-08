@@ -8,13 +8,11 @@ const validNavigationKeys: readonly NavigationKey[] = [
   'home-page',
   'manage-tours',
   'booking-enquiries',
-  'customers',
   'vendors',
   'reviews',
   'blog',
   'gallery',
   'contact',
-  'newsletter',
   'chatbot',
   'settings',
 ]

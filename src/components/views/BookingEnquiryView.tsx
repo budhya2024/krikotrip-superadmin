@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { toUserMessage } from '../../lib/api-error';
-import { FOCUS_PARAM, TAB_PARAM } from '../../lib/navigation';
+import { FOCUS_PARAM } from '../../lib/navigation';
 import { getEnquiryStatusBadge } from '../../lib/enquiry-status';
 import { EnquiryStatusBadge } from '../common/EnquiryStatusBadge';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { formatInr } from '../../lib/format';
 import {
   Search,
@@ -1023,14 +1023,6 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
                         <span className="font-bold text-sm text-slate-900 dark:text-white block mt-0.5">
                           {selectedEnquiryDetail.customerName}
                         </span>
-                        {selectedEnquiryDetail.customerUserId && (
-                          <Link
-                            to={{ search: `?${TAB_PARAM}=customers&${FOCUS_PARAM}=${selectedEnquiryDetail.customerUserId}` }}
-                            className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline"
-                          >
-                            View customer profile
-                          </Link>
-                        )}
                       </div>
 
                       <div>
