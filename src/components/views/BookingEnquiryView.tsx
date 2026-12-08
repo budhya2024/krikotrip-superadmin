@@ -117,7 +117,6 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
   const [vendorActionError, setVendorActionError] = useState<string | null>(null);
 
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [sourceFilter, setSourceFilter] = useState<string>('all');
   const [destinationFilter, setDestinationFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -135,7 +134,6 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
   const { data: enquiriesData, isLoading, isError, refetch } = useAdminEnquiriesQuery({
     q: debouncedSearch || undefined,
     status: statusFilter !== 'all' ? statusFilter : undefined,
-    source: sourceFilter !== 'all' ? sourceFilter : undefined,
     destinationId: destinationFilter !== 'All' ? destinationFilter : undefined,
     page,
     limit,
@@ -229,7 +227,6 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
       await exportEnquiriesCsv({
         q: debouncedSearch || undefined,
         status: statusFilter !== 'all' ? statusFilter : undefined,
-        source: sourceFilter !== 'all' ? sourceFilter : undefined,
         destinationId: destinationFilter !== 'All' ? destinationFilter : undefined,
       });
       setFeedbackMessage('CSV export downloaded successfully!');
@@ -468,15 +465,6 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
     })),
   ];
 
-  const sourceTabs = [
-    { key: 'all', label: 'All Sources' },
-    { key: 'package_booking', label: 'Tour Bookings' },
-    { key: 'callback_request', label: 'Callback Requests' },
-    { key: 'hero_search', label: 'Hero Search' },
-    { key: 'chatbot', label: 'Chatbot Leads' },
-    { key: 'admin', label: 'Admin Direct' },
-  ];
-
   return (
     <div className="space-y-4">
       {feedbackMessage && (
@@ -681,12 +669,11 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
               <span>Export CSV</span>
             </button>
 
-            {(statusFilter !== 'all' || sourceFilter !== 'all' || destinationFilter !== 'All' || searchQuery) && (
+            {(statusFilter !== 'all' || destinationFilter !== 'All' || searchQuery) && (
               <button
                 type="button"
                 onClick={() => {
                   setStatusFilter('all');
-                  setSourceFilter('all');
                   setDestinationFilter('All');
                   setSearchQuery('');
                   setPage(1);
@@ -701,28 +688,6 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800 overflow-x-auto">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider shrink-0 mr-1">
-            Source:
-          </span>
-          {sourceTabs.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => {
-                setSourceFilter(tab.key);
-                setPage(1);
-              }}
-              className={`px-2.5 py-1 rounded-[4px] text-xs font-semibold whitespace-nowrap transition-colors ${
-                sourceFilter === tab.key
-                  ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
       </div>
 
       <div
