@@ -601,6 +601,9 @@ export function useCreateVendorPayoutMutation() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.vendors.all,
       })
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.payments.settlement(variables.vendorId),
+      })
     },
   })
 }
@@ -626,6 +629,9 @@ export function useUpdateVendorPayoutMutation() {
       })
       queryClient.invalidateQueries({
         queryKey: queryKeys.vendors.all,
+      })
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.payments.settlement(variables.vendorId),
       })
     },
   })

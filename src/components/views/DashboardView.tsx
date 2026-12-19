@@ -14,6 +14,8 @@ import {
   Sparkles,
   MapPin,
   Compass,
+  Wallet,
+  HandCoins,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -44,6 +46,7 @@ import { useAdminPackagesQuery } from '../../api/packages';
 import { useAdminEnquiriesQuery } from '../../api/enquiries';
 import { useVendorsQuery } from '../../api/vendors';
 import { EnquiryStatusBadge } from '../common/EnquiryStatusBadge';
+import { formatInr } from '../../lib/format';
 
 interface DashboardViewProps {
   onNavigate: (tab: NavigationKey, focusId?: string) => void;
@@ -189,6 +192,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       trend: toTrend(travelersChangePercent),
       icon: Users,
     },
+    {
+      title: 'Collected this period',
+      value: formatInr(summaryData?.collectedPaise ?? 0),
+      change: `Confirmed payments · ${PERIOD_LABELS[selectedPeriod]}`,
+      trend: 'neutral',
+      icon: HandCoins,
+    },
+    {
+      title: 'Outstanding balance',
+      value: formatInr(summaryData?.outstandingPaise ?? 0),
+      change: 'Still to collect on bookings',
+      trend: 'neutral',
+      icon: Wallet,
+    },
   ];
 
   return (
@@ -211,7 +228,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {stats.map((stat) => {
           const Icon = stat.icon;
           const TrendIcon = TREND_STYLES[stat.trend].icon;

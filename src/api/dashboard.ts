@@ -16,6 +16,8 @@ export interface DashboardSummary {
   activeTravelers: number
   previousActiveTravelers: number
   travelersChangePercent: number
+  collectedPaise: number
+  outstandingPaise: number
 }
 
 export interface DashboardRevenueSeriesPoint {

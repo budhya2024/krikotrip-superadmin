@@ -16,6 +16,7 @@ import {
   Plus,
   Clock,
   AlertCircle,
+  HandCoins,
 } from 'lucide-react';
 import { useTheme } from '../../context/use-theme';
 import {
@@ -31,6 +32,9 @@ import {
 import { toUserMessage } from '../../lib/api-error';
 import { getDestinationBadgeStyle } from '../../lib/destinations';
 import { VendorMembersSection } from './VendorMembersSection';
+import { VendorSettlementPanel } from './VendorSettlementPanel';
+import { useVendorSettlementQuery } from '../../api/payments';
+import { formatInr, fromPaise } from '../../lib/format';
 
 interface VendorDetailsModalProps {
   isOpen: boolean;
@@ -54,7 +58,7 @@ export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
   onOpenDestModal,
 }) => {
   const { theme } = useTheme();
-  const [activeTab, setActiveTab] = useState<'overview' | 'completed-tours' | 'payouts'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'completed-tours' | 'payouts' | 'settlement'>('overview');
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
   const [isRecordPayoutOpen, setIsRecordPayoutOpen] = useState(false);
@@ -63,6 +67,7 @@ export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
   const [payoutReference, setPayoutReference] = useState('');
   const [payoutNotes, setPayoutNotes] = useState('');
   const [payoutDate, setPayoutDate] = useState('');
+  const [payoutEnquiryId, setPayoutEnquiryId] = useState('');
   const [payoutError, setPayoutError] = useState<string | null>(null);
 
   const vendorQuery = useVendorDetailQuery(vendorId);
@@ -70,6 +75,8 @@ export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
 
   const completedToursQuery = useVendorCompletedToursQuery(vendorId);
   const payoutsQuery = useVendorPayoutsQuery(vendorId);
+  const settlementQuery = useVendorSettlementQuery(vendorId);
+  const settlementBookings = settlementQuery.data?.bookings ?? [];
 
   const togglePortalAccessMutation = useUpdateVendorPortalAccessMutation();
   const createPayoutMutation = useCreateVendorPayoutMutation();
@@ -91,6 +98,14 @@ export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
     });
   };
 
+  const handleSelectPayoutBooking = (enquiryId: string) => {
+    setPayoutEnquiryId(enquiryId);
+    const booking = settlementBookings.find((item) => item.enquiryId === enquiryId);
+    if (booking) {
+      setPayoutAmount(fromPaise(Math.max(0, booking.suggestedPayoutPaise)));
+    }
+  };
+
   const handleRecordPayout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!vendorId || payoutAmount <= 0) {
@@ -102,6 +117,7 @@ export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
       await createPayoutMutation.mutateAsync({
         vendorId,
         input: {
+          enquiryId: payoutEnquiryId || null,
           amountPaise: Math.round(payoutAmount * 100),
           status: payoutStatus,
           reference: payoutReference.trim() || null,
@@ -111,6 +127,7 @@ export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
       });
       setIsRecordPayoutOpen(false);
       setPayoutAmount(0);
+      setPayoutEnquiryId('');
       setPayoutReference('');
       setPayoutNotes('');
       setPayoutDate('');
@@ -232,6 +249,18 @@ export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
             >
               <IndianRupee className="w-3.5 h-3.5" />
               Payouts ({payoutsList.length})
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('settlement')}
+              className={`py-3 px-3 border-b-2 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${activeTab === 'settlement'
+                ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+                : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                }`}
+            >
+              <HandCoins className="w-3.5 h-3.5" />
+              Settlement
             </button>
           </div>
 
@@ -529,6 +558,10 @@ export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
               </div>
             )}
 
+            {vendor && activeTab === 'settlement' && (
+              <VendorSettlementPanel vendorId={vendor.id} vendorName={vendor.businessName} />
+            )}
+
             {activeTab === 'payouts' && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
@@ -572,6 +605,29 @@ export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
                     )}
 
                     <div className="grid grid-cols-2 gap-3 text-xs">
+                      <div className="col-span-2">
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                          Booking
+                        </label>
+                        <select
+                          value={payoutEnquiryId}
+                          onChange={(e) => handleSelectPayoutBooking(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                        >
+                          <option value="">Not tied to one booking</option>
+                          {settlementBookings.map((booking) => (
+                            <option key={booking.enquiryId} value={booking.enquiryId}>
+                              #{booking.reference} · {booking.customerName} · suggested {formatInr(booking.suggestedPayoutPaise)}
+                            </option>
+                          ))}
+                        </select>
+                        {payoutEnquiryId && (
+                          <span className="text-[10px] text-slate-400">
+                            Amount defaults to the vendor's share minus the cash they kept for this booking.
+                          </span>
+                        )}
+                      </div>
+
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                           Amount (₹) *
