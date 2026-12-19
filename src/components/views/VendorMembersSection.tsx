@@ -117,8 +117,12 @@ export const VendorMembersSection: React.FC<VendorMembersSectionProps> = ({ vend
     input: { role?: VendorPortalRole; status?: 'active' | 'disabled' },
   ) => {
     try {
-      await updateMutation.mutateAsync({ vendorId: vendor.id, memberId: member.id, input });
-      toast.success(`${member.name} updated`);
+      const updated = await updateMutation.mutateAsync({ vendorId: vendor.id, memberId: member.id, input });
+      toast.success(
+        updated.status === 'invited' && input.status === 'active'
+          ? `${member.name} has not accepted yet. Use Resend invite to send a new link.`
+          : `${member.name} updated`,
+      );
     } catch (error: unknown) {
       toast.error(toUserMessage(error));
     }
