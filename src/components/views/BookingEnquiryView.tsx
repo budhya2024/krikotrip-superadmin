@@ -47,14 +47,12 @@ import {
   useUpdateEnquiryStatusMutation,
   useUpdateEnquiryPricingMutation,
   useUpdateEnquiryTripDetailsMutation,
-  useUpdateEnquiryPaymentMutation,
   useDeleteEnquiryMutation,
   exportEnquiriesCsv,
   type AdminEnquiryListItem,
   type AdminEnquiryDetail,
   type EnquiryStatus,
   type EnquirySource,
-  type EnquiryPaymentStatus,
 } from '../../api/enquiries';
 import {
   useVendorsQuery,
@@ -63,6 +61,7 @@ import {
   useRecordVendorTourFeedbackMutation,
 } from '../../api/vendors';
 import { useDestinationsQuery } from '../../api/destinations';
+import { BookingPaymentsSection } from './BookingPaymentsSection';
 
 export interface BookingEnquiryViewProps {
   vendors?: Vendor[];
@@ -178,12 +177,6 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
     assignedVendorId: '',
   });
 
-  const [paymentForm, setPaymentForm] = useState({
-    paymentStatus: 'unpaid' as EnquiryPaymentStatus,
-    amountPaid: 0,
-    paymentMode: '',
-  });
-
   const [adminNotesText, setAdminNotesText] = useState('');
 
   const [copiedText, setCopiedText] = useState<string | null>(null);
@@ -193,7 +186,6 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
   const updateStatusMutation = useUpdateEnquiryStatusMutation();
   const updatePricingMutation = useUpdateEnquiryPricingMutation();
   const updateTripDetailsMutation = useUpdateEnquiryTripDetailsMutation();
-  const updatePaymentMutation = useUpdateEnquiryPaymentMutation();
   const deleteMutation = useDeleteEnquiryMutation();
 
   const [syncedEnquiryDetail, setSyncedEnquiryDetail] = useState<AdminEnquiryDetail | undefined>();
@@ -206,11 +198,6 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
       travelDate: selectedEnquiryDetail.travelDate || '',
       travellers: selectedEnquiryDetail.travellers || 1,
       assignedVendorId: selectedEnquiryDetail.assignedVendorId || '',
-    });
-    setPaymentForm({
-      paymentStatus: selectedEnquiryDetail.paymentStatus,
-      amountPaid: (selectedEnquiryDetail.amountPaidPaise || 0) / 100,
-      paymentMode: selectedEnquiryDetail.paymentMode || '',
     });
     setAdminNotesText(selectedEnquiryDetail.adminNotes || '');
   }
@@ -339,23 +326,6 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
         travellers: tripForm.travellers,
       });
       setFeedbackMessage('Trip details updated successfully!');
-      setTimeout(() => setFeedbackMessage(null), 3000);
-    } catch (error: unknown) {
-      setFeedbackMessage(toUserMessage(error));
-      setTimeout(() => setFeedbackMessage(null), 3000);
-    }
-  };
-
-  const handleSavePayment = async () => {
-    if (!selectedEnquiryDetail) return;
-    try {
-      await updatePaymentMutation.mutateAsync({
-        id: selectedEnquiryDetail.id,
-        paymentStatus: paymentForm.paymentStatus,
-        amountPaidPaise: Math.round(paymentForm.amountPaid * 100),
-        paymentMode: paymentForm.paymentMode || null,
-      });
-      setFeedbackMessage('Payment records updated successfully!');
       setTimeout(() => setFeedbackMessage(null), 3000);
     } catch (error: unknown) {
       setFeedbackMessage(toUserMessage(error));
@@ -1479,78 +1449,7 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-[4px] border space-y-3 bg-slate-50/70 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 text-xs">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
-                      <div className="flex items-center gap-2">
-                        <DollarSign className="w-4 h-4 text-emerald-600" />
-                        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                          Payment Status &amp; Records
-                        </h4>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={updatePaymentMutation.isPending}
-                        onClick={handleSavePayment}
-                        className="px-2.5 py-1 rounded-[4px] bg-emerald-600 text-white font-semibold hover:bg-emerald-700 text-xs disabled:opacity-50"
-                      >
-                        {updatePaymentMutation.isPending ? 'Saving...' : 'Save Payment'}
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                          Payment Status
-                        </label>
-                        <select
-                          value={paymentForm.paymentStatus}
-                          onChange={(e) =>
-                            setPaymentForm({
-                              ...paymentForm,
-                              paymentStatus: e.target.value as EnquiryPaymentStatus,
-                            })
-                          }
-                          className="w-full px-2.5 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
-                        >
-                          <option value="unpaid">Unpaid</option>
-                          <option value="partially_paid">Partially Paid</option>
-                          <option value="paid">Paid in Full</option>
-                          <option value="refunded">Refunded</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                          Amount Received (₹)
-                        </label>
-                        <input
-                          type="number"
-                          min="0"
-                          value={paymentForm.amountPaid}
-                          onChange={(e) =>
-                            setPaymentForm({
-                              ...paymentForm,
-                              amountPaid: Math.max(0, parseFloat(e.target.value) || 0),
-                            })
-                          }
-                          className="w-full px-2.5 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                          Payment Mode
-                        </label>
-                        <input
-                          type="text"
-                          value={paymentForm.paymentMode}
-                          onChange={(e) => setPaymentForm({ ...paymentForm, paymentMode: e.target.value })}
-                          placeholder="e.g. UPI / Net Banking"
-                          className="w-full px-2.5 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                        />
-                      </div>
-                    </div>
-                  </div>
+                  <BookingPaymentsSection enquiryId={selectedEnquiryDetail.id} />
 
                   <div className="p-4 rounded-[4px] border space-y-3 bg-slate-50/70 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 text-xs">
                     <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">

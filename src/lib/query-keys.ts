@@ -78,6 +78,15 @@ export const queryKeys = {
     list: (filters?: Record<string, unknown>) => ['contacts', 'list', filters] as const,
     detail: (id: string) => ['contacts', 'detail', id] as const,
   },
+  payments: {
+    all: ['payments'] as const,
+    enquiry: (enquiryId: string) => ['payments', 'enquiry', enquiryId] as const,
+    lists: ['payments', 'list'] as const,
+    ledger: (params: object) => ['payments', 'list', 'ledger', params] as const,
+    receivables: (params: object) => ['payments', 'list', 'receivables', params] as const,
+    settlements: ['payments', 'settlement'] as const,
+    settlement: (vendorId: string) => ['payments', 'settlement', vendorId] as const,
+  },
   settings: ['settings'] as const,
   notifications: {
     all: ['notifications'] as const,

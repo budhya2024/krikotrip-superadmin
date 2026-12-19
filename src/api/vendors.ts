@@ -657,6 +657,9 @@ export function useAssignVendorLeadMutation() {
         queryKey: queryKeys.enquiries.all,
       })
       queryClient.invalidateQueries({
+        queryKey: queryKeys.payments.enquiry(variables.enquiryId),
+      })
+      queryClient.invalidateQueries({
         queryKey: queryKeys.vendors.all,
       })
       queryClient.invalidateQueries({

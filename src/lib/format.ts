@@ -57,3 +57,14 @@ export const formatRelative = (date: string | Date | number): string => {
   const sign = diffSeconds < 0 ? -1 : 1
   return rtf.format(sign * Math.round(running), unit)
 }
+
+export const formatDateTime = (date: string | Date | number): string => {
+  const value = date instanceof Date ? date : new Date(date)
+  return new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(value)
+}

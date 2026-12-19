@@ -53,7 +53,6 @@ export interface AdminEnquiryListItem {
   vendorPayoutPaise: number | null
   agencyMarginPaise: number | null
   amountPaidPaise: number
-  paymentMode: string | null
   hotelCategory: string | null
   mealPlan: string | null
   pickupPoint: string | null
@@ -144,13 +143,6 @@ export interface UpdateEnquiryTripDetailsInput {
   adminNotes?: string | null
 }
 
-export interface UpdateEnquiryPaymentInput {
-  id: string
-  paymentStatus: EnquiryPaymentStatus
-  amountPaidPaise: number
-  paymentMode?: string | null
-}
-
 export async function fetchAdminEnquiries(
   params?: ListAdminEnquiriesParams,
 ): Promise<AdminEnquiriesListResponse> {
@@ -212,17 +204,6 @@ export async function updateAdminEnquiryTripDetails(
   return res.data
 }
 
-export async function updateAdminEnquiryPayment(
-  input: UpdateEnquiryPaymentInput,
-): Promise<AdminEnquiryDetail> {
-  const res = (await http.patch(`/admin/enquiries/${input.id}/payment`, {
-    paymentStatus: input.paymentStatus,
-    amountPaidPaise: input.amountPaidPaise,
-    paymentMode: input.paymentMode,
-  })) as unknown as AdminEnquiryDetailResponse
-  return res.data
-}
-
 export async function deleteAdminEnquiry(id: string): Promise<void> {
   await http.delete(`/admin/enquiries/${id}`)
 }
@@ -279,6 +260,7 @@ export function useUpdateEnquiryStatusMutation() {
     onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.enquiries.all })
       queryClient.setQueryData(queryKeys.enquiries.detail(updated.id), updated)
+      queryClient.invalidateQueries({ queryKey: queryKeys.payments.enquiry(updated.id) })
     },
   })
 }
@@ -290,6 +272,7 @@ export function useUpdateEnquiryPricingMutation() {
     onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.enquiries.all })
       queryClient.setQueryData(queryKeys.enquiries.detail(updated.id), updated)
+      queryClient.invalidateQueries({ queryKey: queryKeys.payments.enquiry(updated.id) })
     },
   })
 }
@@ -298,17 +281,6 @@ export function useUpdateEnquiryTripDetailsMutation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: updateAdminEnquiryTripDetails,
-    onSuccess: (updated) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.enquiries.all })
-      queryClient.setQueryData(queryKeys.enquiries.detail(updated.id), updated)
-    },
-  })
-}
-
-export function useUpdateEnquiryPaymentMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: updateAdminEnquiryPayment,
     onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.enquiries.all })
       queryClient.setQueryData(queryKeys.enquiries.detail(updated.id), updated)
