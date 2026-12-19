@@ -9,7 +9,6 @@ import {
   Calendar,
   IndianRupee,
   Users,
-  KeyRound,
   Check,
   Copy,
   Star,
@@ -22,7 +21,6 @@ import { useTheme } from '../../context/use-theme';
 import {
   useCreateVendorPayoutMutation,
   useUpdateVendorPayoutMutation,
-  useUpdateVendorPortalAccessMutation,
   useVendorCompletedToursQuery,
   useVendorDetailQuery,
   useVendorPayoutsQuery,
@@ -32,6 +30,7 @@ import {
 import { toUserMessage } from '../../lib/api-error';
 import { getDestinationBadgeStyle } from '../../lib/destinations';
 import { VendorMembersSection } from './VendorMembersSection';
+import { VendorPortalSetup } from './VendorPortalSetup';
 import { VendorSettlementPanel } from './VendorSettlementPanel';
 import { useVendorSettlementQuery } from '../../api/payments';
 import { formatInr, fromPaise } from '../../lib/format';
@@ -78,7 +77,6 @@ export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
   const settlementQuery = useVendorSettlementQuery(vendorId);
   const settlementBookings = settlementQuery.data?.bookings ?? [];
 
-  const togglePortalAccessMutation = useUpdateVendorPortalAccessMutation();
   const createPayoutMutation = useCreateVendorPayoutMutation();
   const updatePayoutMutation = useUpdateVendorPayoutMutation();
 
@@ -88,14 +86,6 @@ export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
     navigator.clipboard.writeText(text);
     setCopiedField(fieldName);
     setTimeout(() => setCopiedField(null), 2000);
-  };
-
-  const handleTogglePortalAccess = () => {
-    if (!vendor) return;
-    togglePortalAccessMutation.mutate({
-      id: vendor.id,
-      portalAccess: !vendor.portalAccess,
-    });
   };
 
   const handleSelectPayoutBooking = (enquiryId: string) => {
@@ -439,34 +429,7 @@ export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
                   </div>
                 </div>
 
-                <div
-                  className={`p-4 rounded-[4px] border space-y-3 ${theme === 'dark' ? 'bg-slate-800/40 border-slate-700' : 'bg-slate-50 border-slate-200'
-                    }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="font-semibold text-xs uppercase tracking-wider text-slate-500">
-                        Vendor Portal Login Access
-                      </h4>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Enable or disable vendor login authentication for this agency partner
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleTogglePortalAccess}
-                      disabled={togglePortalAccessMutation.isPending}
-                      className={`px-3 py-1.5 text-xs font-semibold rounded-[4px] border flex items-center gap-1.5 transition-colors cursor-pointer ${vendor.portalAccess
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800'
-                        : 'bg-slate-100 text-slate-500 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
-                        }`}
-                    >
-                      <KeyRound className="w-3.5 h-3.5" />
-                      <span>{vendor.portalAccess ? 'Access Enabled' : 'Access Suspended'}</span>
-                    </button>
-                  </div>
-                </div>
+                <VendorPortalSetup vendor={vendor} />
 
                 <VendorMembersSection vendor={vendor} />
               </div>
