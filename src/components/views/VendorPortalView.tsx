@@ -23,6 +23,7 @@ import { useTheme } from '../../context/use-theme';
 import { DropdownFilter } from '../common/DropdownFilter';
 import { DeleteConfirmModal } from '../common/DeleteConfirmModal';
 import { VendorDetailsModal } from './VendorDetailsModal';
+import { NewVendorInvitePanel } from './NewVendorInvitePanel';
 import {
   useCreateVendorMutation,
   useDeleteVendorMutation,
@@ -97,6 +98,9 @@ export const VendorPortalView: React.FC = () => {
   const [formError, setFormError] = useState<string | null>(null);
 
   const [registeredSuccessVendor, setRegisteredSuccessVendor] = useState<{
+    id: string;
+    portalAccess: boolean;
+    isActive: boolean;
     businessName: string;
     code: string;
     registrationId: string;
@@ -183,6 +187,9 @@ export const VendorPortalView: React.FC = () => {
 
       setIsAddModalOpen(false);
       setRegisteredSuccessVendor({
+        id: created.id,
+        portalAccess: created.portalAccess,
+        isActive: created.status === 'active',
         businessName: created.businessName,
         code: created.code,
         registrationId: created.registrationId,
@@ -966,9 +973,12 @@ export const VendorPortalView: React.FC = () => {
               )}
             </div>
 
-            <div className="mt-4 p-3 rounded-[4px] bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 text-blue-800 dark:text-blue-300 text-xs">
-              Portal invitation will be sent when the vendor portal launches.
-            </div>
+            <NewVendorInvitePanel
+              vendorId={registeredSuccessVendor.id}
+              email={registeredSuccessVendor.email}
+              portalAccess={registeredSuccessVendor.portalAccess}
+              isActive={registeredSuccessVendor.isActive}
+            />
 
             <button
               type="button"
