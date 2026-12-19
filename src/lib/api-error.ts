@@ -50,7 +50,7 @@ export const toUserMessage = (error: unknown): string => {
       case 'UNAUTHENTICATED':
         return 'Your session has expired. Please sign in again.'
       case 'FORBIDDEN':
-        return 'You do not have permission to perform this action.'
+        return error.message || 'You do not have permission to perform this action.'
       case 'NOT_FOUND':
         return 'The requested record was not found.'
       case 'CONFLICT':
