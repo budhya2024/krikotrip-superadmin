@@ -18,6 +18,7 @@ import {
   Bot,
   LogOut,
   Users,
+  Wallet,
 } from 'lucide-react';
 import type { NavigationKey, NavItem } from '../../types';
 import { useTheme } from '../../context/use-theme';
@@ -64,6 +65,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
       id: 'booking-enquiries',
       label: 'Booking Enquiry',
       iconName: 'CalendarCheck2',
+    },
+    {
+      id: 'payments',
+      label: 'Payments',
+      iconName: 'Wallet',
     },
     {
       id: 'vendors',
@@ -133,6 +139,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
         return <SettingsIcon className={iconClass} />;
       case 'Users':
         return <Users className={iconClass} />;
+      case 'Wallet':
+        return <Wallet className={iconClass} />;
       default:
         return <Compass className={iconClass} />;
     }
