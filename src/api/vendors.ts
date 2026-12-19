@@ -53,15 +53,19 @@ export interface AdminVendorItem {
 
 export interface VendorMemberItem {
   id: string
-  vendorId: string
-  userId: string | null
-  email: string
   name: string
-  portalRole: VendorPortalRole
+  email: string
+  role: VendorPortalRole
   status: VendorMemberStatus
+  invitePending: boolean
   inviteExpiresAt: string | null
   lastSeenAt: string | null
   createdAt: string
+}
+
+export interface VendorMemberInvite {
+  member: VendorMemberItem
+  inviteUrl: string
 }
 
 export interface VendorPayoutItem {
@@ -156,7 +160,12 @@ export interface UpdateAdminVendorInput {
 export interface InviteVendorMemberInput {
   email: string
   name: string
-  portalRole?: VendorPortalRole
+  role: VendorPortalRole
+}
+
+export interface UpdateVendorMemberInput {
+  role?: VendorPortalRole
+  status?: 'active' | 'disabled'
 }
 
 export interface CreateVendorPayoutInput {
@@ -283,12 +292,38 @@ export async function fetchVendorMembers(
 export async function inviteVendorMember(
   vendorId: string,
   input: InviteVendorMemberInput,
-): Promise<VendorMemberItem> {
+): Promise<VendorMemberInvite> {
   const res = (await http.post(
     `/admin/vendors/${vendorId}/members`,
     input,
+  )) as { data: VendorMemberInvite }
+  return res.data
+}
+
+export async function reinviteVendorMember(
+  vendorId: string,
+  memberId: string,
+): Promise<VendorMemberInvite> {
+  const res = (await http.post(
+    `/admin/vendors/${vendorId}/members/${memberId}/invite`,
+  )) as { data: VendorMemberInvite }
+  return res.data
+}
+
+export async function updateVendorMember(
+  vendorId: string,
+  memberId: string,
+  input: UpdateVendorMemberInput,
+): Promise<VendorMemberItem> {
+  const res = (await http.patch(
+    `/admin/vendors/${vendorId}/members/${memberId}`,
+    input,
   )) as { data: VendorMemberItem }
   return res.data
+}
+
+export async function removeVendorMember(vendorId: string, memberId: string): Promise<void> {
+  await http.delete(`/admin/vendors/${vendorId}/members/${memberId}`)
 }
 
 export async function fetchVendorPayouts(
@@ -487,24 +522,54 @@ export function useVendorMembersQuery(vendorId: string | null | undefined) {
   })
 }
 
-export function useInviteVendorMemberMutation() {
+function useInvalidateVendorMembers() {
   const queryClient = useQueryClient()
+  return (vendorId: string) => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.vendors.members(vendorId) })
+    queryClient.invalidateQueries({ queryKey: queryKeys.vendors.detail(vendorId) })
+  }
+}
+
+export function useInviteVendorMemberMutation() {
+  const invalidateMembers = useInvalidateVendorMembers()
+  return useMutation({
+    mutationFn: ({ vendorId, input }: { vendorId: string; input: InviteVendorMemberInput }) =>
+      inviteVendorMember(vendorId, input),
+    onSuccess: (_data, variables) => invalidateMembers(variables.vendorId),
+  })
+}
+
+export function useReinviteVendorMemberMutation() {
+  const invalidateMembers = useInvalidateVendorMembers()
+  return useMutation({
+    mutationFn: ({ vendorId, memberId }: { vendorId: string; memberId: string }) =>
+      reinviteVendorMember(vendorId, memberId),
+    onSuccess: (_data, variables) => invalidateMembers(variables.vendorId),
+  })
+}
+
+export function useUpdateVendorMemberMutation() {
+  const invalidateMembers = useInvalidateVendorMembers()
   return useMutation({
     mutationFn: ({
       vendorId,
+      memberId,
       input,
     }: {
       vendorId: string
-      input: InviteVendorMemberInput
-    }) => inviteVendorMember(vendorId, input),
-    onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.vendors.members(variables.vendorId),
-      })
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.vendors.detail(variables.vendorId),
-      })
-    },
+      memberId: string
+      input: UpdateVendorMemberInput
+    }) => updateVendorMember(vendorId, memberId, input),
+    onSuccess: (_data, variables) => invalidateMembers(variables.vendorId),
+  })
+}
+
+export function useRemoveVendorMemberMutation() {
+  const invalidateMembers = useInvalidateVendorMembers()
+  return useMutation({
+    mutationFn: ({ vendorId, memberId }: { vendorId: string; memberId: string }) =>
+      removeVendorMember(vendorId, memberId),
+    onSuccess: (_data, variables) => invalidateMembers(variables.vendorId),
   })
 }
 
