@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertCircle, Plus, RefreshCw, Trash2, UserCheck, UserX, Users, X } from 'lucide-react';
+import { AlertCircle, Plus, RefreshCw, Trash2, UserCheck, UserX, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   useInviteVendorMemberMutation,
@@ -8,14 +8,16 @@ import {
   useUpdateVendorMemberMutation,
   useVendorMembersQuery,
   type AdminVendorDetail,
+  type VendorMemberInvite,
   type VendorMemberItem,
   type VendorMemberStatus,
   type VendorPortalRole,
 } from '../../api/vendors';
 import { toUserMessage } from '../../lib/api-error';
 import { formatRelative } from '../../lib/format';
-import { CopyableLink } from '../common/CopyableLink';
+import { isPortalReady, PORTAL_ROLE_DESCRIPTIONS, PORTAL_ROLE_LABELS, PORTAL_ROLES } from '../../lib/vendor-portal';
 import { DeleteConfirmModal } from '../common/DeleteConfirmModal';
+import { PortalInviteResult } from './PortalInviteResult';
 
 interface VendorMembersSectionProps {
   vendor: AdminVendorDetail;
@@ -23,16 +25,12 @@ interface VendorMembersSectionProps {
 
 interface SharedInviteLink {
   memberName: string;
+  email: string;
   url: string;
+  emailSent: boolean;
 }
 
-const ROLE_LABELS: Record<VendorPortalRole, string> = {
-  vendor_admin: 'Vendor admin',
-  vendor_manager: 'Vendor manager',
-  staff: 'Staff',
-};
-
-const ROLE_OPTIONS = Object.keys(ROLE_LABELS) as VendorPortalRole[];
+const NOT_READY_HINT = 'Give portal login above first, then you can invite people.';
 
 const MEMBER_STATUS_BADGES: Record<VendorMemberStatus, { label: string; className: string }> = {
   active: {
@@ -52,15 +50,12 @@ const MEMBER_STATUS_BADGES: Record<VendorMemberStatus, { label: string; classNam
 const inputClassName =
   'w-full px-2.5 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white';
 
-const signInBlockedReason = (vendor: AdminVendorDetail): string | null => {
-  if (!vendor.portalAccess) {
-    return 'Portal access is off for this vendor. Invited people cannot sign in until you enable it.';
-  }
-  if (vendor.status !== 'active') {
-    return 'This vendor is not active. Invited people cannot sign in until the vendor is approved and active.';
-  }
-  return null;
-};
+const toSharedLink = (result: VendorMemberInvite): SharedInviteLink => ({
+  memberName: result.member.name,
+  email: result.member.email,
+  url: result.inviteUrl,
+  emailSent: result.emailSent,
+});
 
 export const VendorMembersSection: React.FC<VendorMembersSectionProps> = ({ vendor }) => {
   const membersQuery = useVendorMembersQuery(vendor.id);
@@ -78,7 +73,7 @@ export const VendorMembersSection: React.FC<VendorMembersSectionProps> = ({ vend
   const [memberToRemove, setMemberToRemove] = useState<VendorMemberItem | null>(null);
 
   const members = membersQuery.data ?? [];
-  const blockedReason = signInBlockedReason(vendor);
+  const ready = isPortalReady(vendor);
 
   const resetInviteForm = () => {
     setIsInviteOpen(false);
@@ -96,7 +91,7 @@ export const VendorMembersSection: React.FC<VendorMembersSectionProps> = ({ vend
         vendorId: vendor.id,
         input: { name: inviteName.trim(), email: inviteEmail.trim(), role: inviteRole },
       });
-      setSharedLink({ memberName: result.member.name, url: result.inviteUrl });
+      setSharedLink(toSharedLink(result));
       resetInviteForm();
     } catch (error: unknown) {
       setInviteError(toUserMessage(error));
@@ -106,7 +101,7 @@ export const VendorMembersSection: React.FC<VendorMembersSectionProps> = ({ vend
   const handleReinvite = async (member: VendorMemberItem) => {
     try {
       const result = await reinviteMutation.mutateAsync({ vendorId: vendor.id, memberId: member.id });
-      setSharedLink({ memberName: result.member.name, url: result.inviteUrl });
+      setSharedLink(toSharedLink(result));
     } catch (error: unknown) {
       toast.error(toUserMessage(error));
     }
@@ -120,7 +115,7 @@ export const VendorMembersSection: React.FC<VendorMembersSectionProps> = ({ vend
       const updated = await updateMutation.mutateAsync({ vendorId: vendor.id, memberId: member.id, input });
       toast.success(
         updated.status === 'invited' && input.status === 'active'
-          ? `${member.name} has not accepted yet. Use Resend invite to send a new link.`
+          ? `${member.name} has not joined yet. Use Send invite to give them a new link.`
           : `${member.name} updated`,
       );
     } catch (error: unknown) {
@@ -150,7 +145,9 @@ export const VendorMembersSection: React.FC<VendorMembersSectionProps> = ({ vend
           <button
             type="button"
             onClick={() => setIsInviteOpen(true)}
-            className="px-2.5 py-1 text-xs font-semibold rounded-[4px] bg-blue-600 text-white hover:bg-blue-700 flex items-center gap-1 cursor-pointer"
+            disabled={!ready}
+            title={ready ? undefined : NOT_READY_HINT}
+            className="px-2.5 py-1 text-xs font-semibold rounded-[4px] bg-blue-600 text-white hover:bg-blue-700 flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Plus className="w-3.5 h-3.5" />
             Invite member
@@ -158,30 +155,16 @@ export const VendorMembersSection: React.FC<VendorMembersSectionProps> = ({ vend
         )}
       </div>
 
-      {blockedReason && (
-        <div className="p-2.5 rounded-[4px] bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 text-amber-800 dark:text-amber-300 text-xs flex items-start gap-1.5">
-          <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-          <span>{blockedReason}</span>
-        </div>
-      )}
+      {!ready && <p className="text-xs text-slate-500">{NOT_READY_HINT}</p>}
 
       {sharedLink && (
-        <div className="p-3 rounded-[4px] border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/30 space-y-2 text-xs">
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-slate-700 dark:text-slate-200">
-              Invite link for <strong>{sharedLink.memberName}</strong>. Email delivery is off, so share this link with them directly.
-            </p>
-            <button
-              type="button"
-              onClick={() => setSharedLink(null)}
-              className="text-slate-400 hover:text-slate-600 cursor-pointer"
-              title="Dismiss"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <CopyableLink url={sharedLink.url} />
-        </div>
+        <PortalInviteResult
+          name={sharedLink.memberName}
+          email={sharedLink.email}
+          inviteUrl={sharedLink.url}
+          emailSent={sharedLink.emailSent}
+          onDismiss={() => setSharedLink(null)}
+        />
       )}
 
       {isInviteOpen && (
@@ -222,17 +205,20 @@ export const VendorMembersSection: React.FC<VendorMembersSectionProps> = ({ vend
               <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Role</label>
               <select
                 value={inviteRole}
-                onChange={(e) => setInviteRole(ROLE_OPTIONS.find((role) => role === e.target.value) ?? 'staff')}
+                onChange={(e) => setInviteRole(PORTAL_ROLES.find((role) => role === e.target.value) ?? 'staff')}
                 className={inputClassName}
               >
-                {ROLE_OPTIONS.map((role) => (
+                {PORTAL_ROLES.map((role) => (
                   <option key={role} value={role}>
-                    {ROLE_LABELS[role]}
+                    {PORTAL_ROLE_LABELS[role]}
                   </option>
                 ))}
               </select>
             </div>
           </div>
+          <p className="text-[11px] text-slate-500">
+            <strong>{PORTAL_ROLE_LABELS[inviteRole]}:</strong> {PORTAL_ROLE_DESCRIPTIONS[inviteRole]}
+          </p>
           <div className="flex justify-end gap-2">
             <button
               type="button"
@@ -280,28 +266,29 @@ export const VendorMembersSection: React.FC<VendorMembersSectionProps> = ({ vend
                   <select
                     value={member.role}
                     disabled={isMutating}
+                    title={PORTAL_ROLE_DESCRIPTIONS[member.role]}
                     onChange={(e) => {
-                      const role = ROLE_OPTIONS.find((option) => option === e.target.value);
+                      const role = PORTAL_ROLES.find((option) => option === e.target.value);
                       if (role && role !== member.role) handleUpdate(member, { role });
                     }}
                     className="px-2 py-1 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold"
                   >
-                    {ROLE_OPTIONS.map((role) => (
-                      <option key={role} value={role}>
-                        {ROLE_LABELS[role]}
+                    {PORTAL_ROLES.map((role) => (
+                      <option key={role} value={role} title={PORTAL_ROLE_DESCRIPTIONS[role]}>
+                        {PORTAL_ROLE_LABELS[role]}
                       </option>
                     ))}
                   </select>
                   {member.status === 'invited' && (
                     <button
                       type="button"
-                      disabled={isMutating}
+                      disabled={isMutating || !ready}
                       onClick={() => handleReinvite(member)}
-                      className="px-2 py-1 rounded-[4px] border border-blue-200 dark:border-blue-900 text-blue-700 dark:text-blue-300 text-[11px] font-semibold flex items-center gap-1 disabled:opacity-50 cursor-pointer"
-                      title="Issue a new invite link"
+                      className="px-2 py-1 rounded-[4px] border border-blue-200 dark:border-blue-900 text-blue-700 dark:text-blue-300 text-[11px] font-semibold flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      title={ready ? 'Creates a new link. Any older link stops working.' : NOT_READY_HINT}
                     >
                       <RefreshCw className="w-3 h-3" />
-                      Resend invite
+                      {member.invitePending ? 'Resend invite' : 'Send invite'}
                     </button>
                   )}
                   {member.status === 'disabled' ? (

@@ -66,6 +66,18 @@ export interface VendorMemberItem {
 export interface VendorMemberInvite {
   member: VendorMemberItem
   inviteUrl: string
+  emailSent: boolean
+}
+
+export interface VendorOwnerInvite {
+  member: VendorMemberItem
+  inviteUrl: string | null
+  emailSent: boolean
+}
+
+export interface VendorPortalLoginResult {
+  vendor: AdminVendorDetail
+  owner: VendorOwnerInvite
 }
 
 export interface VendorPayoutItem {
@@ -260,6 +272,11 @@ export async function updateAdminVendorPortalAccess(
   const res = (await http.patch(`/admin/vendors/${id}/portal-access`, {
     portalAccess,
   })) as { data: AdminVendorDetail }
+  return res.data
+}
+
+export async function giveAdminVendorPortalLogin(id: string): Promise<VendorPortalLoginResult> {
+  const res = (await http.post(`/admin/vendors/${id}/portal-login`)) as { data: VendorPortalLoginResult }
   return res.data
 }
 
@@ -483,6 +500,18 @@ export function useUpdateVendorPortalAccessMutation() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.vendors.all })
       queryClient.setQueryData(queryKeys.vendors.detail(data.id), data)
+    },
+  })
+}
+
+export function useGiveVendorPortalLoginMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => giveAdminVendorPortalLogin(id),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.vendors.all })
+      queryClient.invalidateQueries({ queryKey: queryKeys.vendors.members(data.vendor.id) })
+      queryClient.setQueryData(queryKeys.vendors.detail(data.vendor.id), data.vendor)
     },
   })
 }

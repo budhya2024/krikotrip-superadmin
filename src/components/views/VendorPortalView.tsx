@@ -23,19 +23,19 @@ import { useTheme } from '../../context/use-theme';
 import { DropdownFilter } from '../common/DropdownFilter';
 import { DeleteConfirmModal } from '../common/DeleteConfirmModal';
 import { VendorDetailsModal } from './VendorDetailsModal';
-import { NewVendorInvitePanel } from './NewVendorInvitePanel';
+import { PortalInviteResult } from './PortalInviteResult';
 import {
   useCreateVendorMutation,
   useDeleteVendorMutation,
-  useUpdateVendorPortalAccessMutation,
-  useUpdateVendorStatusMutation,
+  useGiveVendorPortalLoginMutation,
   useUpdateVendorTerritoriesMutation,
   useVendorsQuery,
   type AdminVendorItem,
   type VendorCategory,
-  type VendorPortalRole,
+  type VendorOwnerInvite,
   type VendorStatus,
 } from '../../api/vendors';
+import { isPortalReady } from '../../lib/vendor-portal';
 import { useDestinationsQuery } from '../../api/destinations';
 import { getDestinationBadgeStyle } from '../../lib/destinations';
 
@@ -52,6 +52,21 @@ const mapCategoryToApi = (cat: string): VendorCategory | undefined => {
     default:
       return undefined;
   }
+};
+
+const VENDOR_STATUS_BADGES: Record<VendorStatus, { label: string; className: string }> = {
+  active: {
+    label: 'Active',
+    className: 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+  },
+  pending_approval: {
+    label: 'Pending Approval',
+    className: 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
+  },
+  suspended: {
+    label: 'Suspended',
+    className: 'bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800',
+  },
 };
 
 const mapStatusToApi = (status: string): VendorStatus | undefined => {
@@ -91,16 +106,14 @@ export const VendorPortalView: React.FC = () => {
   const [location, setLocation] = useState('');
   const [category, setCategory] = useState<VendorCategory>('tour_operator');
   const [commissionPercent, setCommissionPercent] = useState<number>(12);
-  const [portalRole, setPortalRole] = useState<VendorPortalRole>('vendor_admin');
-  const [portalAccess, setPortalAccess] = useState(false);
+  const [givePortalLogin, setGivePortalLogin] = useState(false);
   const [regDestinationIds, setRegDestinationIds] = useState<string[]>([]);
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
   const [registeredSuccessVendor, setRegisteredSuccessVendor] = useState<{
-    id: string;
-    portalAccess: boolean;
-    isActive: boolean;
+    ownerInvite: VendorOwnerInvite | null;
+    contactPerson: string;
     businessName: string;
     code: string;
     registrationId: string;
@@ -124,8 +137,7 @@ export const VendorPortalView: React.FC = () => {
   });
 
   const createVendorMutation = useCreateVendorMutation();
-  const updateStatusMutation = useUpdateVendorStatusMutation();
-  const updatePortalAccessMutation = useUpdateVendorPortalAccessMutation();
+  const givePortalLoginMutation = useGiveVendorPortalLoginMutation();
   const updateTerritoriesMutation = useUpdateVendorTerritoriesMutation();
   const deleteVendorMutation = useDeleteVendorMutation();
 
@@ -153,8 +165,7 @@ export const VendorPortalView: React.FC = () => {
     setLocation('');
     setCategory('tour_operator');
     setCommissionPercent(12);
-    setPortalRole('vendor_admin');
-    setPortalAccess(false);
+    setGivePortalLogin(false);
     setRegDestinationIds([]);
     setNotes('');
     setFormError(null);
@@ -179,17 +190,20 @@ export const VendorPortalView: React.FC = () => {
         location: location.trim(),
         commissionPercent,
         status: 'pending_approval',
-        portalAccess,
-        portalRole,
+        portalAccess: false,
+        portalRole: 'vendor_admin',
         destinationIds: regDestinationIds,
         notes: notes.trim() || null,
       });
 
+      const portalLogin = givePortalLogin
+        ? await givePortalLoginMutation.mutateAsync(created.id).catch(() => null)
+        : null;
+
       setIsAddModalOpen(false);
       setRegisteredSuccessVendor({
-        id: created.id,
-        portalAccess: created.portalAccess,
-        isActive: created.status === 'active',
+        ownerInvite: portalLogin?.owner ?? null,
+        contactPerson: created.contactPerson,
         businessName: created.businessName,
         code: created.code,
         registrationId: created.registrationId,
@@ -477,7 +491,7 @@ export const VendorPortalView: React.FC = () => {
                 <th className="py-3 px-4 font-semibold text-center">Tours & Rating</th>
                 <th className="py-3 px-4 font-semibold text-center">Commission</th>
                 <th className="py-3 px-4 font-semibold text-center">Status</th>
-                <th className="py-3 px-4 font-semibold text-center">Portal Access</th>
+                <th className="py-3 px-4 font-semibold text-center">Portal Login</th>
                 <th className="py-3 px-4 font-semibold text-right">Actions</th>
               </tr>
             </thead>
@@ -561,44 +575,23 @@ export const VendorPortalView: React.FC = () => {
                     </td>
 
                     <td className="py-3.5 px-4 text-center">
-                      <select
-                        value={vendor.status}
-                        onChange={(e) =>
-                          updateStatusMutation.mutate({
-                            id: vendor.id,
-                            status: e.target.value as VendorStatus,
-                          })
-                        }
-                        className={`text-[11px] font-semibold px-2 py-1 rounded-[4px] border cursor-pointer outline-hidden ${vendor.status === 'active'
-                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                          : vendor.status === 'pending_approval'
-                            ? 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
-                            : 'bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
-                          }`}
+                      <span
+                        className={`inline-block text-[11px] font-semibold px-2 py-1 rounded-[4px] border ${VENDOR_STATUS_BADGES[vendor.status].className}`}
                       >
-                        <option value="pending_approval">Pending Approval</option>
-                        <option value="active">Active</option>
-                        <option value="suspended">Suspended</option>
-                      </select>
+                        {VENDOR_STATUS_BADGES[vendor.status].label}
+                      </span>
                     </td>
 
                     <td className="py-3.5 px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updatePortalAccessMutation.mutate({
-                            id: vendor.id,
-                            portalAccess: !vendor.portalAccess,
-                          })
-                        }
-                        className={`px-2 py-1 text-[11px] font-semibold rounded-[4px] border inline-flex items-center gap-1 transition-colors cursor-pointer ${vendor.portalAccess
+                      <span
+                        className={`px-2 py-1 text-[11px] font-semibold rounded-[4px] border inline-flex items-center gap-1 ${isPortalReady(vendor)
                           ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800'
                           : 'bg-slate-100 text-slate-500 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
                           }`}
                       >
                         <KeyRound className="w-3 h-3" />
-                        <span>{vendor.portalAccess ? 'Enabled' : 'Disabled'}</span>
-                      </button>
+                        {isPortalReady(vendor) ? 'On' : 'Off'}
+                      </span>
                     </td>
 
                     <td className="py-3.5 px-4 text-right">
@@ -676,7 +669,7 @@ export const VendorPortalView: React.FC = () => {
               <div>
                 <h3 className="text-base font-bold">Register Vendor Partner</h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Creates an authorized agency partner and sends an onboarding invitation
+                  Adds a vendor partner. Tick the blue box to also give them portal login straight away.
                 </p>
               </div>
               <button
@@ -796,35 +789,29 @@ export const VendorPortalView: React.FC = () => {
                     className="w-full px-3 py-2 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
                   />
                 </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Primary Member Role
-                  </label>
-                  <select
-                    value={portalRole}
-                    onChange={(e) => setPortalRole(e.target.value as VendorPortalRole)}
-                    className="w-full px-3 py-2 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                  >
-                    <option value="vendor_admin">Vendor Admin</option>
-                    <option value="vendor_manager">Vendor Manager</option>
-                    <option value="staff">Staff</option>
-                  </select>
-                </div>
-
-                <div className="flex items-center gap-2 pt-6">
-                  <input
-                    type="checkbox"
-                    id="portalAccessToggle"
-                    checked={portalAccess}
-                    onChange={(e) => setPortalAccess(e.target.checked)}
-                    className="rounded-[4px] text-blue-600 w-4 h-4 cursor-pointer"
-                  />
-                  <label htmlFor="portalAccessToggle" className="text-xs font-semibold cursor-pointer">
-                    Enable Portal Access immediately
-                  </label>
-                </div>
               </div>
+
+              <label
+                htmlFor="givePortalLoginToggle"
+                className="flex items-start gap-2.5 p-3 rounded-[4px] border border-blue-200 dark:border-blue-900/60 bg-blue-50/60 dark:bg-blue-950/30 cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  id="givePortalLoginToggle"
+                  checked={givePortalLogin}
+                  onChange={(e) => setGivePortalLogin(e.target.checked)}
+                  className="rounded-[4px] text-blue-600 w-4 h-4 mt-0.5 cursor-pointer"
+                />
+                <span>
+                  <span className="block text-xs font-semibold text-slate-800 dark:text-slate-100">
+                    Approve now and give portal login
+                  </span>
+                  <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    You get an invite link for the contact person to set their password and sign in. Leave this off to
+                    review the vendor first. You can give login later from the vendor&apos;s details.
+                  </span>
+                </span>
+              </label>
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
@@ -973,12 +960,21 @@ export const VendorPortalView: React.FC = () => {
               )}
             </div>
 
-            <NewVendorInvitePanel
-              vendorId={registeredSuccessVendor.id}
-              email={registeredSuccessVendor.email}
-              portalAccess={registeredSuccessVendor.portalAccess}
-              isActive={registeredSuccessVendor.isActive}
-            />
+            <div className="mt-4">
+              {registeredSuccessVendor.ownerInvite ? (
+                <PortalInviteResult
+                  name={registeredSuccessVendor.ownerInvite.member.name}
+                  email={registeredSuccessVendor.ownerInvite.member.email}
+                  inviteUrl={registeredSuccessVendor.ownerInvite.inviteUrl}
+                  emailSent={registeredSuccessVendor.ownerInvite.emailSent}
+                />
+              ) : (
+                <p className="p-3 rounded-[4px] bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300">
+                  {registeredSuccessVendor.contactPerson} cannot sign in yet. When you are ready, open this vendor and
+                  click <strong>Give portal login</strong>.
+                </p>
+              )}
+            </div>
 
             <button
               type="button"
