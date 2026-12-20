@@ -114,6 +114,7 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
   const [tourFeedbackRating, setTourFeedbackRating] = useState<number>(5);
   const [tourFeedbackText, setTourFeedbackText] = useState<string>('');
   const [vendorActionError, setVendorActionError] = useState<string | null>(null);
+  const [isConfirmingVendorRemoval, setIsConfirmingVendorRemoval] = useState(false);
 
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [destinationFilter, setDestinationFilter] = useState<string>('All');
@@ -200,6 +201,7 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
       assignedVendorId: selectedEnquiryDetail.assignedVendorId || '',
     });
     setAdminNotesText(selectedEnquiryDetail.adminNotes || '');
+    setIsConfirmingVendorRemoval(false);
   }
 
   const handleCopy = (text: string) => {
@@ -333,17 +335,28 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
     }
   };
 
+  const currentVendorId = selectedEnquiryDetail?.assignedVendorId ?? '';
+  const vendorSelectionChanged = tripForm.assignedVendorId !== currentVendorId;
+  const removesVendor = vendorSelectionChanged && !tripForm.assignedVendorId;
+  const currentVendorName = allVendors.find((vendor) => vendor.id === currentVendorId)?.businessName ?? 'the current partner';
+  const vendorButtonLabel = removesVendor ? 'Remove Partner' : currentVendorId ? 'Change Partner' : 'Assign Partner';
+
   const handleAssignVendor = async () => {
-    if (!selectedEnquiryDetail) return;
+    if (!selectedEnquiryDetail || !vendorSelectionChanged) return;
+    if (removesVendor && !isConfirmingVendorRemoval) {
+      setIsConfirmingVendorRemoval(true);
+      return;
+    }
     try {
       setVendorActionError(null);
+      setIsConfirmingVendorRemoval(false);
       await assignVendorMutation.mutateAsync({
         enquiryId: selectedEnquiryDetail.id,
         input: {
           vendorId: tripForm.assignedVendorId || null,
         },
       });
-      setFeedbackMessage('Vendor partner assignment updated successfully!');
+      setFeedbackMessage(removesVendor ? 'Vendor partner removed from this lead.' : 'Lead sent to the vendor partner.');
       setTimeout(() => setFeedbackMessage(null), 3000);
     } catch (error: unknown) {
       setVendorActionError(toUserMessage(error));
@@ -1274,17 +1287,21 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
                           </label>
                           <button
                             type="button"
-                            disabled={assignVendorMutation.isPending}
+                            disabled={assignVendorMutation.isPending || !vendorSelectionChanged || isConfirmingVendorRemoval}
                             onClick={handleAssignVendor}
-                            className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold hover:underline cursor-pointer disabled:opacity-50"
+                            title={vendorSelectionChanged ? undefined : 'Pick a different vendor from the list first'}
+                            className={`text-[10px] font-semibold hover:underline cursor-pointer disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed ${removesVendor ? 'text-rose-600 dark:text-rose-400' : 'text-blue-600 dark:text-blue-400'}`}
                           >
-                            {assignVendorMutation.isPending ? 'Assigning...' : 'Assign / Save Partner'}
+                            {assignVendorMutation.isPending ? 'Saving...' : vendorButtonLabel}
                           </button>
                         </div>
 
                         <select
                           value={tripForm.assignedVendorId}
-                          onChange={(e) => setTripForm({ ...tripForm, assignedVendorId: e.target.value })}
+                          onChange={(e) => {
+                            setIsConfirmingVendorRemoval(false);
+                            setTripForm({ ...tripForm, assignedVendorId: e.target.value });
+                          }}
                           className="w-full px-2.5 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
                         >
                           <option value="">No vendor assigned</option>
@@ -1323,6 +1340,30 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
                             );
                           })()}
                         </select>
+                        {isConfirmingVendorRemoval && (
+                          <div className="mt-2 p-2.5 rounded-[4px] border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 text-[11px] space-y-2">
+                            <p className="text-rose-800 dark:text-rose-300">
+                              Remove {currentVendorName} from this lead? They will no longer see it in their portal.
+                            </p>
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={handleAssignVendor}
+                                disabled={assignVendorMutation.isPending}
+                                className="px-2.5 py-1 rounded-[4px] bg-rose-600 text-white font-semibold hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+                              >
+                                Yes, remove
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setIsConfirmingVendorRemoval(false)}
+                                className="px-2.5 py-1 rounded-[4px] border border-slate-300 dark:border-slate-700 font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       {selectedEnquiryDetail?.assignedVendorId && (
