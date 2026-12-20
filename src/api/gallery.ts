@@ -2,72 +2,27 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { http } from '../lib/http'
 import { queryKeys } from '../lib/query-keys'
 
-export interface AdminGalleryCategory {
-  id: string
-  slug: string
-  name: string
-  displayOrder: number
-  createdAt: string
-  updatedAt: string
-}
-
 export interface AdminGalleryItem {
   id: string
-  title: string
+  title: string | null
   location: string | null
-  categoryId: string
-  category: {
-    id: string
-    slug: string
-    name: string
-  }
   imageMediaId: string
   imageUrl: string
-  aspect: 'landscape' | 'portrait' | 'wide'
-  displayOrder: number
   isActive: boolean
   createdAt: string
   updatedAt: string
 }
 
-export interface CreateGalleryCategoryInput {
-  name: string
-  slug?: string
-  displayOrder?: number
-}
-
-export interface UpdateGalleryCategoryInput {
-  name: string
-  slug?: string
-  displayOrder?: number
-}
-
-export interface CreateGalleryItemInput {
-  title: string
-  location?: string | null
-  categoryId: string
+export interface SaveGalleryItemInput {
   imageMediaId: string
-  aspect?: 'landscape' | 'portrait' | 'wide'
-  displayOrder?: number
-  isActive?: boolean
+  title: string | null
+  location: string | null
+  isActive: boolean
 }
 
-export interface UpdateGalleryItemInput {
-  title: string
-  location?: string | null
-  categoryId: string
-  imageMediaId: string
-  aspect?: 'landscape' | 'portrait' | 'wide'
-  displayOrder?: number
-  isActive?: boolean
-}
-
-export interface ListAdminGalleryParams {
-  q?: string
-  categoryId?: string
-  isActive?: 'true' | 'false'
-  page?: number
-  limit?: number
+export interface GalleryPageParams {
+  page: number
+  limit: number
 }
 
 export interface AdminGalleryListResult {
@@ -80,91 +35,23 @@ export interface AdminGalleryListResult {
   }
 }
 
-export async function fetchGalleryCategories(): Promise<AdminGalleryCategory[]> {
-  const res = (await http.get('/admin/gallery/categories')) as {
-    data: AdminGalleryCategory[]
-  }
+export async function fetchGalleryItems(params: GalleryPageParams): Promise<AdminGalleryListResult> {
+  const query = new URLSearchParams({ page: String(params.page), limit: String(params.limit) })
+  return (await http.get(`/admin/gallery?${query.toString()}`)) as AdminGalleryListResult
+}
+
+export async function createGalleryItem(input: SaveGalleryItemInput): Promise<AdminGalleryItem> {
+  const res = (await http.post('/admin/gallery', input)) as { data: AdminGalleryItem }
   return res.data
 }
 
-export async function createGalleryCategory(
-  input: CreateGalleryCategoryInput,
-): Promise<AdminGalleryCategory> {
-  const res = (await http.post('/admin/gallery/categories', input)) as {
-    data: AdminGalleryCategory
-  }
+export async function updateGalleryItem(id: string, input: SaveGalleryItemInput): Promise<AdminGalleryItem> {
+  const res = (await http.put(`/admin/gallery/${id}`, input)) as { data: AdminGalleryItem }
   return res.data
 }
 
-export async function updateGalleryCategory(
-  id: string,
-  input: UpdateGalleryCategoryInput,
-): Promise<AdminGalleryCategory> {
-  const res = (await http.put(`/admin/gallery/categories/${id}`, input)) as {
-    data: AdminGalleryCategory
-  }
-  return res.data
-}
-
-export async function deleteGalleryCategory(id: string): Promise<void> {
-  await http.delete(`/admin/gallery/categories/${id}`)
-}
-
-export async function reorderGalleryCategories(
-  items: { id: string; displayOrder: number }[],
-): Promise<void> {
-  await http.put('/admin/gallery/categories/reorder', { items })
-}
-
-export async function fetchGalleryItems(
-  params?: ListAdminGalleryParams,
-): Promise<AdminGalleryListResult> {
-  const queryParams = new URLSearchParams()
-  if (params?.q) queryParams.set('q', params.q)
-  if (params?.categoryId) queryParams.set('categoryId', params.categoryId)
-  if (params?.isActive !== undefined) queryParams.set('isActive', params.isActive)
-  if (params?.page) queryParams.set('page', String(params.page))
-  if (params?.limit) queryParams.set('limit', String(params.limit))
-
-  const qs = queryParams.toString()
-  const path = qs ? `/admin/gallery?${qs}` : '/admin/gallery'
-  const res = (await http.get(path)) as AdminGalleryListResult
-  return res
-}
-
-export async function fetchGalleryItemById(id: string): Promise<AdminGalleryItem> {
-  const res = (await http.get(`/admin/gallery/${id}`)) as {
-    data: AdminGalleryItem
-  }
-  return res.data
-}
-
-export async function createGalleryItem(
-  input: CreateGalleryItemInput,
-): Promise<AdminGalleryItem> {
-  const res = (await http.post('/admin/gallery', input)) as {
-    data: AdminGalleryItem
-  }
-  return res.data
-}
-
-export async function updateGalleryItem(
-  id: string,
-  input: UpdateGalleryItemInput,
-): Promise<AdminGalleryItem> {
-  const res = (await http.put(`/admin/gallery/${id}`, input)) as {
-    data: AdminGalleryItem
-  }
-  return res.data
-}
-
-export async function toggleGalleryItemStatus(
-  id: string,
-  isActive: boolean,
-): Promise<AdminGalleryItem> {
-  const res = (await http.patch(`/admin/gallery/${id}/status`, {
-    isActive,
-  })) as { data: AdminGalleryItem }
+export async function toggleGalleryItemStatus(id: string, isActive: boolean): Promise<AdminGalleryItem> {
+  const res = (await http.patch(`/admin/gallery/${id}/status`, { isActive })) as { data: AdminGalleryItem }
   return res.data
 }
 
@@ -172,117 +59,30 @@ export async function deleteGalleryItem(id: string): Promise<void> {
   await http.delete(`/admin/gallery/${id}`)
 }
 
-export async function reorderGalleryItems(
-  items: { id: string; displayOrder: number }[],
-): Promise<void> {
-  await http.put('/admin/gallery/reorder', { items })
-}
-
-export function useGalleryCategoriesQuery() {
+export function useGalleryItemsQuery(params: GalleryPageParams) {
   return useQuery({
-    queryKey: queryKeys.gallery.categories,
-    queryFn: () => fetchGalleryCategories(),
-  })
-}
-
-export function useCreateGalleryCategoryMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (input: CreateGalleryCategoryInput) => createGalleryCategory(input),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.gallery.all })
-    },
-  })
-}
-
-export function useUpdateGalleryCategoryMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: UpdateGalleryCategoryInput }) =>
-      updateGalleryCategory(id, input),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.gallery.all })
-    },
-  })
-}
-
-export function useDeleteGalleryCategoryMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) => deleteGalleryCategory(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.gallery.all })
-    },
-  })
-}
-
-export function useReorderGalleryCategoriesMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (items: { id: string; displayOrder: number }[]) =>
-      reorderGalleryCategories(items),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.gallery.all })
-    },
-  })
-}
-
-export function useGalleryItemsQuery(params?: ListAdminGalleryParams) {
-  return useQuery({
-    queryKey: queryKeys.gallery.list(params as Record<string, unknown> | undefined),
+    queryKey: queryKeys.gallery.list({ page: params.page, limit: params.limit }),
     queryFn: () => fetchGalleryItems(params),
   })
 }
 
-export function useCreateGalleryItemMutation() {
+function useGalleryMutation<TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: CreateGalleryItemInput) => createGalleryItem(input),
+    mutationFn,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.gallery.all })
     },
   })
 }
 
-export function useUpdateGalleryItemMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: UpdateGalleryItemInput }) =>
-      updateGalleryItem(id, input),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.gallery.all })
-    },
-  })
-}
+export const useCreateGalleryItemMutation = () =>
+  useGalleryMutation((input: SaveGalleryItemInput) => createGalleryItem(input))
 
-export function useToggleGalleryItemStatusMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
-      toggleGalleryItemStatus(id, isActive),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.gallery.all })
-    },
-  })
-}
+export const useUpdateGalleryItemMutation = () =>
+  useGalleryMutation(({ id, input }: { id: string; input: SaveGalleryItemInput }) => updateGalleryItem(id, input))
 
-export function useDeleteGalleryItemMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) => deleteGalleryItem(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.gallery.all })
-    },
-  })
-}
+export const useToggleGalleryItemStatusMutation = () =>
+  useGalleryMutation(({ id, isActive }: { id: string; isActive: boolean }) => toggleGalleryItemStatus(id, isActive))
 
-export function useReorderGalleryItemsMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (items: { id: string; displayOrder: number }[]) =>
-      reorderGalleryItems(items),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.gallery.all })
-    },
-  })
-}
+export const useDeleteGalleryItemMutation = () => useGalleryMutation((id: string) => deleteGalleryItem(id))

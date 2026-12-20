@@ -179,15 +179,6 @@ export interface BlogPost {
   focusKeywords?: string[];
 }
 
-export interface GalleryItem {
-  id: string;
-  title: string;
-  category: 'Destinations' | 'Hotels' | 'Activities' | 'Cruises';
-  imageUrl: string;
-  location: string;
-  uploadDate: string;
-}
-
 export interface ContactMessage {
   id: string;
   senderName: string;

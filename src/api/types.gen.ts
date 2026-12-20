@@ -6651,11 +6651,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List active gallery photos for customer site */
+        /** List visible gallery photos for the customer site, newest first */
         get: {
             parameters: {
                 query: {
-                    category?: string;
                     page: number;
                     limit: number;
                 };
@@ -6665,7 +6664,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Paginated active gallery photos */
+                /** @description Paginated visible gallery photos */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -6675,20 +6674,11 @@ export interface paths {
                             data: {
                                 /** Format: uuid */
                                 id: string;
-                                title: string;
+                                title: string | null;
                                 location: string | null;
-                                category: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    slug: string;
-                                    name: string;
-                                };
                                 /** Format: uuid */
                                 imageMediaId: string;
                                 imageUrl: string;
-                                /** @enum {string} */
-                                aspect: "landscape" | "portrait" | "wide";
-                                displayOrder: number;
                             }[];
                             meta: {
                                 page: number;
@@ -6709,406 +6699,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/gallery/categories": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List gallery categories for customer site */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Gallery categories ordered by display order */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: {
-                                /** Format: uuid */
-                                id: string;
-                                slug: string;
-                                name: string;
-                                displayOrder: number;
-                            }[];
-                        };
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/gallery/categories": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List all gallery categories (admin) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description List of gallery categories */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: {
-                                /** Format: uuid */
-                                id: string;
-                                slug: string;
-                                name: string;
-                                displayOrder: number;
-                                createdAt: string;
-                                updatedAt: string;
-                            }[];
-                        };
-                    };
-                };
-                /** @description Unauthorized */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** Create gallery category (admin) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        name: string;
-                        slug?: string;
-                        /** @default 0 */
-                        displayOrder: number;
-                    };
-                };
-            };
-            responses: {
-                /** @description Gallery category created */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: {
-                                /** Format: uuid */
-                                id: string;
-                                slug: string;
-                                name: string;
-                                displayOrder: number;
-                                createdAt: string;
-                                updatedAt: string;
-                            };
-                        };
-                    };
-                };
-                /** @description Validation error */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-                /** @description Unauthorized */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/gallery/categories/reorder": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Reorder gallery categories (admin) */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        items: {
-                            /** Format: uuid */
-                            id: string;
-                            displayOrder: number;
-                        }[];
-                    };
-                };
-            };
-            responses: {
-                /** @description Gallery categories reordered */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: {
-                                success: boolean;
-                            };
-                        };
-                    };
-                };
-                /** @description Unauthorized */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/gallery/categories/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Update gallery category (admin) */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        name: string;
-                        slug?: string;
-                        /** @default 0 */
-                        displayOrder: number;
-                    };
-                };
-            };
-            responses: {
-                /** @description Gallery category updated */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: {
-                                /** Format: uuid */
-                                id: string;
-                                slug: string;
-                                name: string;
-                                displayOrder: number;
-                                createdAt: string;
-                                updatedAt: string;
-                            };
-                        };
-                    };
-                };
-                /** @description Unauthorized */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-                /** @description Gallery category not found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        post?: never;
-        /** Delete gallery category (admin) */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Gallery category deleted */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Unauthorized */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-                /** @description Gallery category not found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-                /** @description Category still has photos */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/admin/gallery": {
         parameters: {
             query?: never;
@@ -7116,13 +6706,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List all gallery photos (admin) */
+        /** List gallery photos (admin), newest first */
         get: {
             parameters: {
                 query: {
-                    q?: string;
-                    categoryId?: string;
-                    isActive?: "true" | "false";
                     page: number;
                     limit: number;
                 };
@@ -7142,22 +6729,11 @@ export interface paths {
                             data: {
                                 /** Format: uuid */
                                 id: string;
-                                title: string;
+                                title: string | null;
                                 location: string | null;
-                                /** Format: uuid */
-                                categoryId: string;
-                                category: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    slug: string;
-                                    name: string;
-                                };
                                 /** Format: uuid */
                                 imageMediaId: string;
                                 imageUrl: string;
-                                /** @enum {string} */
-                                aspect: "landscape" | "portrait" | "wide";
-                                displayOrder: number;
                                 isActive: boolean;
                                 createdAt: string;
                                 updatedAt: string;
@@ -7190,7 +6766,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Create gallery photo (admin) */
+        /** Add a gallery photo (admin) */
         post: {
             parameters: {
                 query?: never;
@@ -7201,26 +6777,17 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        title: string;
-                        location?: string | null;
-                        /** Format: uuid */
-                        categoryId: string;
                         /** Format: uuid */
                         imageMediaId: string;
-                        /**
-                         * @default landscape
-                         * @enum {string}
-                         */
-                        aspect: "landscape" | "portrait" | "wide";
-                        /** @default 0 */
-                        displayOrder: number;
+                        title?: string | null;
+                        location?: string | null;
                         /** @default true */
                         isActive: boolean;
                     };
                 };
             };
             responses: {
-                /** @description Gallery photo created */
+                /** @description Gallery photo added */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -7230,22 +6797,11 @@ export interface paths {
                             data: {
                                 /** Format: uuid */
                                 id: string;
-                                title: string;
+                                title: string | null;
                                 location: string | null;
-                                /** Format: uuid */
-                                categoryId: string;
-                                category: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    slug: string;
-                                    name: string;
-                                };
                                 /** Format: uuid */
                                 imageMediaId: string;
                                 imageUrl: string;
-                                /** @enum {string} */
-                                aspect: "landscape" | "portrait" | "wide";
-                                displayOrder: number;
                                 isActive: boolean;
                                 createdAt: string;
                                 updatedAt: string;
@@ -7293,72 +6849,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/gallery/reorder": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Reorder gallery photos (admin) */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        items: {
-                            /** Format: uuid */
-                            id: string;
-                            displayOrder: number;
-                        }[];
-                    };
-                };
-            };
-            responses: {
-                /** @description Gallery photos reordered */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: {
-                                success: boolean;
-                            };
-                        };
-                    };
-                };
-                /** @description Unauthorized */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                                requestId?: string;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/admin/gallery/{id}": {
         parameters: {
             query?: never;
@@ -7366,7 +6856,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get gallery photo detail (admin) */
+        /** Get a gallery photo (admin) */
         get: {
             parameters: {
                 query?: never;
@@ -7378,7 +6868,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Gallery photo detail */
+                /** @description Gallery photo */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -7388,22 +6878,11 @@ export interface paths {
                             data: {
                                 /** Format: uuid */
                                 id: string;
-                                title: string;
+                                title: string | null;
                                 location: string | null;
-                                /** Format: uuid */
-                                categoryId: string;
-                                category: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    slug: string;
-                                    name: string;
-                                };
                                 /** Format: uuid */
                                 imageMediaId: string;
                                 imageUrl: string;
-                                /** @enum {string} */
-                                aspect: "landscape" | "portrait" | "wide";
-                                displayOrder: number;
                                 isActive: boolean;
                                 createdAt: string;
                                 updatedAt: string;
@@ -7445,7 +6924,7 @@ export interface paths {
                 };
             };
         };
-        /** Update gallery photo (admin) */
+        /** Update a gallery photo (admin) */
         put: {
             parameters: {
                 query?: never;
@@ -7458,19 +6937,10 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        title: string;
-                        location?: string | null;
-                        /** Format: uuid */
-                        categoryId: string;
                         /** Format: uuid */
                         imageMediaId: string;
-                        /**
-                         * @default landscape
-                         * @enum {string}
-                         */
-                        aspect: "landscape" | "portrait" | "wide";
-                        /** @default 0 */
-                        displayOrder: number;
+                        title?: string | null;
+                        location?: string | null;
                         /** @default true */
                         isActive: boolean;
                     };
@@ -7487,22 +6957,11 @@ export interface paths {
                             data: {
                                 /** Format: uuid */
                                 id: string;
-                                title: string;
+                                title: string | null;
                                 location: string | null;
-                                /** Format: uuid */
-                                categoryId: string;
-                                category: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    slug: string;
-                                    name: string;
-                                };
                                 /** Format: uuid */
                                 imageMediaId: string;
                                 imageUrl: string;
-                                /** @enum {string} */
-                                aspect: "landscape" | "portrait" | "wide";
-                                displayOrder: number;
                                 isActive: boolean;
                                 createdAt: string;
                                 updatedAt: string;
@@ -7545,7 +7004,7 @@ export interface paths {
             };
         };
         post?: never;
-        /** Delete gallery photo (admin) */
+        /** Delete a gallery photo (admin) */
         delete: {
             parameters: {
                 query?: never;
@@ -7616,7 +7075,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Toggle gallery photo active status (admin) */
+        /** Show or hide a gallery photo (admin) */
         patch: {
             parameters: {
                 query?: never;
@@ -7634,7 +7093,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Gallery photo status updated */
+                /** @description Gallery photo visibility updated */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -7644,22 +7103,11 @@ export interface paths {
                             data: {
                                 /** Format: uuid */
                                 id: string;
-                                title: string;
+                                title: string | null;
                                 location: string | null;
-                                /** Format: uuid */
-                                categoryId: string;
-                                category: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    slug: string;
-                                    name: string;
-                                };
                                 /** Format: uuid */
                                 imageMediaId: string;
                                 imageUrl: string;
-                                /** @enum {string} */
-                                aspect: "landscape" | "portrait" | "wide";
-                                displayOrder: number;
                                 isActive: boolean;
                                 createdAt: string;
                                 updatedAt: string;
@@ -10987,7 +10435,9 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    reference: string;
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -13589,6 +13039,163 @@ export interface paths {
         };
         trace?: never;
     };
+    "/admin/vendors/{id}/portal-login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve the vendor, turn on portal login and invite the contact person */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Vendor ready for portal login, with the owner invite link when they have not joined yet */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            vendor: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                registrationId: string;
+                                businessName: string;
+                                contactPerson: string;
+                                /** Format: email */
+                                email: string;
+                                phone: string;
+                                /** @enum {string} */
+                                category: "tour_operator" | "resort_hotel" | "transport_fleet" | "adventure_guide";
+                                location: string;
+                                commissionPercent: number;
+                                /** @enum {string} */
+                                status: "pending_approval" | "active" | "suspended";
+                                portalAccess: boolean;
+                                ratingAvg: number;
+                                notes: string | null;
+                                gstNumber: string | null;
+                                maxActiveBookings: number | null;
+                                /** @enum {string} */
+                                availability: "available" | "unavailable";
+                                territories: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    slug: string;
+                                    region?: string | null;
+                                }[];
+                                assignedDestinations: string[];
+                                toursCompleted: number;
+                                totalPayoutDisbursed: number;
+                                createdAt: string;
+                                updatedAt: string;
+                                allowedTransitions: ("pending_approval" | "active" | "suspended")[];
+                                members: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    email: string;
+                                    /** @enum {string} */
+                                    role: "vendor_admin" | "vendor_manager" | "staff";
+                                    /** @enum {string} */
+                                    status: "invited" | "active" | "disabled";
+                                    invitePending: boolean;
+                                    inviteExpiresAt: string | null;
+                                    lastSeenAt: string | null;
+                                    createdAt: string;
+                                    /** @enum {string} */
+                                    portalRole: "vendor_admin" | "vendor_manager" | "staff";
+                                }[];
+                                recentPayouts: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** Format: uuid */
+                                    vendorId: string;
+                                    enquiryId: string | null;
+                                    amountPaise: number;
+                                    /** @enum {string} */
+                                    status: "pending" | "processing" | "paid" | "failed" | "cancelled";
+                                    reference: string | null;
+                                    paidAt: string | null;
+                                    notes: string | null;
+                                    createdAt: string;
+                                    updatedAt: string;
+                                }[];
+                                completedTours: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reference: string;
+                                    customerName: string;
+                                    destinationName: string | null;
+                                    travelDate: string | null;
+                                    travellers: number;
+                                    finalPricePaise: number | null;
+                                    vendorPayoutPaise: number | null;
+                                    completedAt: string | null;
+                                    rating: number | null;
+                                    feedback: string | null;
+                                    payoutStatus: ("pending" | "processing" | "paid" | "failed" | "cancelled") | null;
+                                    payoutAmountPaise: number | null;
+                                }[];
+                            };
+                            owner: {
+                                member: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    email: string;
+                                    /** @enum {string} */
+                                    role: "vendor_admin" | "vendor_manager" | "staff";
+                                    /** @enum {string} */
+                                    status: "invited" | "active" | "disabled";
+                                    invitePending: boolean;
+                                    inviteExpiresAt: string | null;
+                                    lastSeenAt: string | null;
+                                    createdAt: string;
+                                };
+                                inviteUrl: string | null;
+                                emailSent: boolean;
+                            };
+                        };
+                    };
+                };
+                /** @description Vendor not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                                requestId?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/vendors/{id}/territories": {
         parameters: {
             query?: never;
@@ -14247,6 +13854,7 @@ export interface paths {
                                     createdAt: string;
                                 };
                                 inviteUrl: string;
+                                emailSent: boolean;
                             };
                         };
                     };
@@ -14539,6 +14147,7 @@ export interface paths {
                                     createdAt: string;
                                 };
                                 inviteUrl: string;
+                                emailSent: boolean;
                             };
                         };
                     };
@@ -14734,6 +14343,7 @@ export interface paths {
                                     createdAt: string;
                                 };
                                 inviteUrl: string;
+                                emailSent: boolean;
                             };
                         };
                     };
@@ -15023,6 +14633,7 @@ export interface paths {
                                     createdAt: string;
                                 };
                                 inviteUrl: string;
+                                emailSent: boolean;
                             };
                         };
                     };
@@ -15117,6 +14728,7 @@ export interface paths {
                                 role: "vendor_admin" | "vendor_manager" | "staff";
                                 expiresAt: string | null;
                                 requiresPassword: boolean;
+                                accessBlockedReason: string | null;
                             };
                         };
                     };
@@ -19537,6 +19149,7 @@ export interface paths {
                                     /** Format: uuid */
                                     vendorId: string;
                                     enquiryId: string | null;
+                                    enquiryReference: string | null;
                                     amountPaise: number;
                                     /** @enum {string} */
                                     method: "cash" | "upi" | "bank_transfer" | "card" | "cheque" | "other";
@@ -19718,6 +19331,7 @@ export interface paths {
                                     /** Format: uuid */
                                     vendorId: string;
                                     enquiryId: string | null;
+                                    enquiryReference: string | null;
                                     amountPaise: number;
                                     /** @enum {string} */
                                     method: "cash" | "upi" | "bank_transfer" | "card" | "cheque" | "other";
@@ -19885,6 +19499,7 @@ export interface paths {
                                     /** Format: uuid */
                                     vendorId: string;
                                     enquiryId: string | null;
+                                    enquiryReference: string | null;
                                     amountPaise: number;
                                     /** @enum {string} */
                                     method: "cash" | "upi" | "bank_transfer" | "card" | "cheque" | "other";
@@ -20052,6 +19667,7 @@ export interface paths {
                                     /** Format: uuid */
                                     vendorId: string;
                                     enquiryId: string | null;
+                                    enquiryReference: string | null;
                                     amountPaise: number;
                                     /** @enum {string} */
                                     method: "cash" | "upi" | "bank_transfer" | "card" | "cheque" | "other";
@@ -20220,6 +19836,7 @@ export interface paths {
                                     /** Format: uuid */
                                     vendorId: string;
                                     enquiryId: string | null;
+                                    enquiryReference: string | null;
                                     amountPaise: number;
                                     /** @enum {string} */
                                     method: "cash" | "upi" | "bank_transfer" | "card" | "cheque" | "other";
@@ -21035,6 +20652,7 @@ export interface paths {
                                     /** Format: uuid */
                                     vendorId: string;
                                     enquiryId: string | null;
+                                    enquiryReference: string | null;
                                     amountPaise: number;
                                     /** @enum {string} */
                                     method: "cash" | "upi" | "bank_transfer" | "card" | "cheque" | "other";

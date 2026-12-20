@@ -51,7 +51,6 @@ export const queryKeys = {
   },
   gallery: {
     all: ['gallery'] as const,
-    categories: ['gallery', 'categories'] as const,
     list: (filters?: Record<string, unknown>) => ['gallery', 'list', filters] as const,
     detail: (id: string) => ['gallery', 'detail', id] as const,
   },
