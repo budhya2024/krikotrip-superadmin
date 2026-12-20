@@ -484,15 +484,15 @@ export const VendorPortalView: React.FC = () => {
                 className={`border-b ${theme === 'dark' ? 'bg-slate-800/80 border-slate-700 text-slate-400' : 'bg-slate-50/80 border-slate-200 text-slate-500'
                   }`}
               >
-                <th className="py-3 px-4 font-semibold">Partner & Code</th>
-                <th className="py-3 px-4 font-semibold">Contact & Location</th>
-                <th className="py-3 px-4 font-semibold">Category</th>
-                <th className="py-3 px-4 font-semibold">Assigned Territories</th>
-                <th className="py-3 px-4 font-semibold text-center">Tours & Rating</th>
-                <th className="py-3 px-4 font-semibold text-center">Commission</th>
-                <th className="py-3 px-4 font-semibold text-center">Status</th>
-                <th className="py-3 px-4 font-semibold text-center">Portal Login</th>
-                <th className="py-3 px-4 font-semibold text-right">Actions</th>
+                <th className="py-3 px-3 font-semibold whitespace-nowrap align-middle">Partner & Code</th>
+                <th className="py-3 px-3 font-semibold whitespace-nowrap align-middle">Contact & Location</th>
+                <th className="py-3 px-3 font-semibold whitespace-nowrap align-middle">Category</th>
+                <th className="py-3 px-3 font-semibold whitespace-nowrap align-middle">Assigned Territories</th>
+                <th className="py-3 px-3 font-semibold whitespace-nowrap align-middle text-center">Tours & Rating</th>
+                <th className="py-3 px-3 font-semibold whitespace-nowrap align-middle text-center">Commission</th>
+                <th className="py-3 px-3 font-semibold whitespace-nowrap align-middle text-center">Status</th>
+                <th className="py-3 px-3 font-semibold whitespace-nowrap align-middle text-center">Portal Login</th>
+                <th className="py-3 px-3 font-semibold whitespace-nowrap align-middle text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -502,45 +502,46 @@ export const VendorPortalView: React.FC = () => {
                     key={vendor.id}
                     className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors"
                   >
-                    <td className="py-3.5 px-4">
-                      <div>
-                        <div className="font-semibold text-slate-900 dark:text-white">
-                          {vendor.businessName}
-                        </div>
-                        <div className="font-mono text-[11px] text-blue-600 dark:text-blue-400 font-semibold mt-0.5">
-                          {vendor.code} • {vendor.registrationId}
-                        </div>
+                    <td className="py-3.5 px-3 align-middle min-w-[180px] max-w-[240px]">
+                      <div className="font-semibold text-slate-900 dark:text-white break-words">
+                        {vendor.businessName}
+                      </div>
+                      <div className="font-mono text-[11px] text-blue-600 dark:text-blue-400 font-semibold mt-0.5 whitespace-nowrap">
+                        {vendor.code}
+                      </div>
+                      <div className="font-mono text-[10px] text-slate-400 whitespace-nowrap">
+                        {vendor.registrationId}
                       </div>
                     </td>
 
-                    <td className="py-3.5 px-4">
+                    <td className="py-3.5 px-3 align-middle min-w-[160px] max-w-[220px]">
                       <div>
-                        <div className="font-medium text-slate-800 dark:text-slate-200">
+                        <div className="font-medium text-slate-800 dark:text-slate-200 break-words">
                           {vendor.contactPerson}
                         </div>
                         <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                          <MapPin className="w-3 h-3 text-slate-400" />
+                          <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
                           <span>{vendor.location}</span>
                         </div>
-                        <div className="text-[11px] text-slate-400 font-mono mt-0.5">
+                        <div className="text-[11px] text-slate-400 font-mono mt-0.5 whitespace-nowrap">
                           {vendor.phone}
                         </div>
                       </div>
                     </td>
 
-                    <td className="py-3.5 px-4 capitalize">
-                      <span className="px-2 py-0.5 rounded-[4px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium text-[11px]">
+                    <td className="py-3.5 px-3 align-middle capitalize">
+                      <span className="inline-block whitespace-nowrap px-2 py-0.5 rounded-[4px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium text-[11px]">
                         {vendor.category.replace(/_/g, ' ')}
                       </span>
                     </td>
 
-                    <td className="py-3.5 px-4">
-                      <div className="flex flex-wrap gap-1 max-w-xs items-center">
+                    <td className="py-3.5 px-3 align-middle min-w-[160px]">
+                      <div className="flex flex-wrap gap-1 max-w-[240px] items-center">
                         {vendor.assignedDestinations?.length ? (
                           vendor.assignedDestinations.map((dest) => (
                             <span
                               key={dest}
-                              className={`text-[10px] font-semibold px-2 py-0.5 rounded-[4px] border ${getDestinationBadgeStyle(
+                              className={`whitespace-nowrap text-[10px] font-semibold px-2 py-0.5 rounded-[4px] border ${getDestinationBadgeStyle(
                                 dest
                               )}`}
                             >
@@ -553,14 +554,14 @@ export const VendorPortalView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleOpenDestModal(vendor)}
-                          className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer ml-1 font-semibold"
+                          className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer font-semibold"
                         >
                           Edit
                         </button>
                       </div>
                     </td>
 
-                    <td className="py-3.5 px-4 text-center">
+                    <td className="py-3.5 px-3 align-middle text-center whitespace-nowrap">
                       <div className="font-bold text-slate-900 dark:text-white">
                         {vendor.toursCompleted} Tours
                       </div>
@@ -570,11 +571,11 @@ export const VendorPortalView: React.FC = () => {
                       </div>
                     </td>
 
-                    <td className="py-3.5 px-4 text-center font-bold text-slate-800 dark:text-slate-200">
+                    <td className="py-3.5 px-3 align-middle text-center whitespace-nowrap font-bold text-slate-800 dark:text-slate-200">
                       {vendor.commissionPercent}%
                     </td>
 
-                    <td className="py-3.5 px-4 text-center">
+                    <td className="py-3.5 px-3 align-middle text-center whitespace-nowrap">
                       <span
                         className={`inline-block text-[11px] font-semibold px-2 py-1 rounded-[4px] border ${VENDOR_STATUS_BADGES[vendor.status].className}`}
                       >
@@ -582,7 +583,7 @@ export const VendorPortalView: React.FC = () => {
                       </span>
                     </td>
 
-                    <td className="py-3.5 px-4 text-center">
+                    <td className="py-3.5 px-3 align-middle text-center whitespace-nowrap">
                       <span
                         className={`px-2 py-1 text-[11px] font-semibold rounded-[4px] border inline-flex items-center gap-1 ${isPortalReady(vendor)
                           ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800'
@@ -594,7 +595,7 @@ export const VendorPortalView: React.FC = () => {
                       </span>
                     </td>
 
-                    <td className="py-3.5 px-4 text-right">
+                    <td className="py-3.5 px-3 align-middle text-right">
                       <div className="flex items-center justify-end gap-1.5">
                         <button
                           type="button"
