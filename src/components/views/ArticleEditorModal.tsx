@@ -23,6 +23,7 @@ import {
   ArrowLeft,
   Plus,
   ExternalLink,
+  AlertCircle,
 } from 'lucide-react';
 import type { BlogPost } from '../../types';
 import { useTheme } from '../../context/use-theme';
@@ -35,6 +36,7 @@ import {
   type AdminBlogDetail,
 } from '../../api/blogs';
 import { useDestinationsQuery } from '../../api/destinations';
+import { uploadAdminImage } from '../../api/media';
 
 export interface SavedArticlePayload extends BlogPost {
   coverMediaId?: string;
@@ -53,6 +55,7 @@ interface ArticleEditorModalProps {
 
 const DEFAULT_AUTHOR_AVATAR =
   'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80';
+
 const generateSlug = (text: string): string =>
   text
     .toLowerCase()
@@ -60,6 +63,44 @@ const generateSlug = (text: string): string =>
     .replace(/[^\w\s-]/g, '')
     .replace(/[\s_-]+/g, '-')
     .replace(/^-+|-+$/g, '');
+
+interface PresetPhoto {
+  name: string;
+  url: string;
+}
+
+const PRESET_PHOTOS: PresetPhoto[] = [
+  {
+    name: 'Kashmir Shikara',
+    url: 'https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=800&q=80',
+  },
+  {
+    name: 'Andaman Beach',
+    url: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80',
+  },
+  {
+    name: 'Kerala Houseboat',
+    url: 'https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=800&q=80',
+  },
+  {
+    name: 'Sundarban Mangrove',
+    url: 'https://images.unsplash.com/photo-1561731216-c3a4d99437d5?auto=format&fit=crop&w=800&q=80',
+  },
+  {
+    name: 'Gangtok Mountains',
+    url: 'https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?auto=format&fit=crop&w=800&q=80',
+  },
+];
+
+const uploadPresetPhoto = async (preset: PresetPhoto) => {
+  const response = await fetch(preset.url, { headers: { Accept: 'image/webp,image/jpeg,image/png' } });
+  if (!response.ok) throw new Error(`Preset photo request failed with ${response.status}`);
+  const blob = await response.blob();
+  const file = new File([blob], `${generateSlug(preset.name)}.${blob.type.split('/')[1] ?? 'jpg'}`, {
+    type: blob.type,
+  });
+  return uploadAdminImage(file, 'blog_cover');
+};
 
 interface ArticleFormState {
   title: string;
@@ -91,7 +132,7 @@ const NEW_ARTICLE_FORM: ArticleFormState = {
   authorAvatarMediaId: null,
   categoryId: '',
   destinationId: null,
-  status: 'Draft',
+  status: 'Published',
   publishAt: '',
   coverImage: '',
   coverMediaId: '',
@@ -186,6 +227,7 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
   const [publishAt, setPublishAt] = useState(initialForm.publishAt);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [loadingPresetName, setLoadingPresetName] = useState<string | null>(null);
   const categoryId = selectedCategoryId || adminCategories?.[0]?.id || '';
   const category = adminCategories?.find((c) => c.id === categoryId)?.name ?? '';
   const destination = destinationsData?.find((d) => d.id === destinationId)?.name ?? '';
@@ -357,6 +399,21 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
     if (!linkUrl.trim()) return;
     applyFormatting('link', linkText.trim() || 'Link', linkUrl.trim());
     setIsLinkModalOpen(false);
+  };
+
+  const handleSelectPreset = async (preset: PresetPhoto) => {
+    setLoadingPresetName(preset.name);
+    setFormError(null);
+    try {
+      const uploaded = await uploadPresetPhoto(preset);
+      setCoverImage(uploaded.url);
+      setCoverMediaId(uploaded.id);
+      setCoverImageAlt(preset.name);
+    } catch {
+      setFormError('That preset photo could not be added. Upload a cover photo instead.');
+    } finally {
+      setLoadingPresetName(null);
+    }
   };
 
   const suggestedTags = (destinationsData ?? [])
@@ -666,7 +723,7 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
               aria-label="Publish date and time"
               value={publishAt}
               onChange={(e) => setPublishAt(e.target.value)}
-              className="text-xs px-2 py-1.5 rounded-[4px] border border-purple-300 dark:border-purple-800 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none"
+              className="text-xs font-semibold px-2.5 py-1.5 rounded-[4px] border outline-none cursor-pointer bg-purple-50 text-purple-700 border-purple-300 dark:bg-purple-950 dark:text-purple-300 dark:border-purple-800 dark:[color-scheme:dark]"
             />
           )}
 
@@ -692,9 +749,10 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
       {formError && (
         <div
           role="alert"
-          className="p-3 rounded-[4px] bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-semibold"
+          className="p-3.5 rounded-[4px] bg-rose-50 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border border-rose-200 dark:border-rose-800 flex items-center gap-2.5 text-xs font-semibold"
         >
-          {formError}
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{formError}</span>
         </div>
       )}
 
@@ -1010,6 +1068,20 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
                         : 'bg-white border-slate-200 text-slate-900'
                         }`}
                     />
+                    <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                      <span className="text-[10px] text-slate-400">Quick Presets:</span>
+                      {PRESET_PHOTOS.map((preset) => (
+                        <button
+                          key={preset.name}
+                          type="button"
+                          disabled={loadingPresetName !== null}
+                          onClick={() => void handleSelectPreset(preset)}
+                          className="px-2 py-0.5 rounded-[4px] bg-slate-200 dark:bg-slate-700 text-[10px] font-semibold hover:bg-blue-100 dark:hover:bg-blue-900 cursor-pointer disabled:cursor-wait disabled:opacity-60"
+                        >
+                          {loadingPresetName === preset.name ? 'Adding…' : preset.name}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1087,6 +1159,24 @@ const ArticleEditorForm: React.FC<ArticleEditorFormProps> = ({
                     </select>
                   </div>
 
+                  <div>
+                    <label
+                      htmlFor="articleReadTime"
+                      className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                    >
+                      Estimated Reading Time
+                    </label>
+                    <input
+                      id="articleReadTime"
+                      type="text"
+                      readOnly
+                      value={readTime}
+                      className={`w-full px-2.5 py-1.5 text-xs rounded-[4px] border outline-none ${theme === 'dark'
+                        ? 'bg-slate-800 border-slate-700 text-white'
+                        : 'bg-white border-slate-200 text-slate-900'
+                        }`}
+                    />
+                  </div>
                 </div>
 
                 <div

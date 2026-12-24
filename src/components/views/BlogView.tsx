@@ -19,6 +19,7 @@ import type { BlogPost } from '../../types';
 import { useTheme } from '../../context/use-theme';
 import { DeleteConfirmModal } from '../common/DeleteConfirmModal';
 import { CategoryManagerModal } from '../common/CategoryManagerModal';
+import { PaginationBar } from '../common/PaginationBar';
 import { ArticleEditorModal, type SavedArticlePayload } from './ArticleEditorModal';
 import {
   useAdminBlogsQuery,
@@ -31,21 +32,11 @@ import {
   usePatchBlogStatusMutation,
   useDeleteBlogMutation,
   type AdminBlogListItem,
-  type ListAdminBlogsParams,
   type CreateBlogPostInput,
   type UpdateBlogPostInput,
 } from '../../api/blogs';
 
 const PAGE_SIZE = 20;
-
-type BlogStatusFilter = NonNullable<ListAdminBlogsParams['status']> | 'all';
-
-const STATUS_FILTERS: { value: BlogStatusFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'published', label: 'Published' },
-  { value: 'scheduled', label: 'Scheduled' },
-  { value: 'draft', label: 'Drafts' },
-];
 
 const toBackendStatus = (status: BlogPost['status']): 'draft' | 'scheduled' | 'published' =>
   status === 'Published' ? 'published' : status === 'Scheduled' ? 'scheduled' : 'draft';
@@ -91,8 +82,6 @@ export const BlogView: React.FC = () => {
   const { theme } = useTheme();
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<BlogStatusFilter>('all');
-  const [categoryFilter, setCategoryFilter] = useState('');
   const [page, setPage] = useState(1);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
   const deferredSearch = useDeferredValue(searchQuery.trim());
@@ -104,8 +93,6 @@ export const BlogView: React.FC = () => {
 
   const { data: blogsResponse, isLoading } = useAdminBlogsQuery({
     q: deferredSearch || undefined,
-    status: statusFilter === 'all' ? undefined : statusFilter,
-    categoryId: categoryFilter || undefined,
     page,
     limit: PAGE_SIZE,
   });
@@ -121,22 +108,10 @@ export const BlogView: React.FC = () => {
 
   const filteredBlogs: BlogPost[] = (blogsResponse?.data ?? []).map(mapAdminBlogToBlogPost);
   const totalArticles = blogsResponse?.meta.total ?? 0;
-  const totalPages = Math.max(1, blogsResponse?.meta.totalPages ?? 1);
-  const firstShown = filteredBlogs.length > 0 ? (page - 1) * PAGE_SIZE + 1 : 0;
-  const lastShown = (page - 1) * PAGE_SIZE + filteredBlogs.length;
+  const totalPages = blogsResponse?.meta.totalPages ?? 1;
 
   const changeSearch = (value: string) => {
     setSearchQuery(value);
-    setPage(1);
-  };
-
-  const changeStatusFilter = (value: BlogStatusFilter) => {
-    setStatusFilter(value);
-    setPage(1);
-  };
-
-  const changeCategoryFilter = (value: string) => {
-    setCategoryFilter(value);
     setPage(1);
   };
 
@@ -202,6 +177,18 @@ export const BlogView: React.FC = () => {
     });
   };
 
+  const paginationBar = (
+    <PaginationBar
+      page={page}
+      totalPages={totalPages}
+      total={totalArticles}
+      pageSize={PAGE_SIZE}
+      itemLabel="articles"
+      isLoading={isLoading}
+      onPageChange={setPage}
+    />
+  );
+
   if (isEditorOpen) {
     return (
       <ArticleEditorModal
@@ -230,22 +217,22 @@ export const BlogView: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setIsCategoryManagerOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[4px] text-sm font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-        >
-          <FolderPlus className="w-4 h-4" />
-          <span>Manage Categories</span>
-        </button>
-        <button
-          type="button"
-          onClick={handleOpenWrite}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[4px] text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors shadow-xs cursor-pointer shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Write New Article</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => setIsCategoryManagerOpen(true)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[4px] text-sm font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-300 dark:hover:border-blue-700 transition-colors shadow-xs cursor-pointer shrink-0"
+          >
+            <FolderPlus className="w-4 h-4" />
+            <span>Manage Categories</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleOpenWrite}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[4px] text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors shadow-xs cursor-pointer shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Write New Article</span>
+          </button>
         </div>
       </div>
 
@@ -258,7 +245,7 @@ export const BlogView: React.FC = () => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               type="text"
-              placeholder="Search by title, excerpt, author or tag..."
+              placeholder="Search by article title, tag e.g. #Kashmir, or keyword..."
               aria-label="Search articles"
               value={searchQuery}
               onChange={(e) => changeSearch(e.target.value)}
@@ -269,32 +256,7 @@ export const BlogView: React.FC = () => {
             />
           </div>
 
-          <div className="flex items-center gap-2 self-end sm:self-auto flex-wrap">
-            <select
-              aria-label="Filter by status"
-              value={statusFilter}
-              onChange={(e) => changeStatusFilter(e.target.value as BlogStatusFilter)}
-              className="px-2.5 py-2 text-xs font-semibold rounded-[4px] border outline-none cursor-pointer bg-white border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
-            >
-              {STATUS_FILTERS.map((filter) => (
-                <option key={filter.value} value={filter.value}>
-                  {filter.label}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Filter by category"
-              value={categoryFilter}
-              onChange={(e) => changeCategoryFilter(e.target.value)}
-              className="px-2.5 py-2 text-xs font-semibold rounded-[4px] border outline-none cursor-pointer bg-white border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
-            >
-              <option value="">All categories</option>
-              {blogCategories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
+          <div className="flex items-center gap-2 self-end sm:self-auto">
             {searchQuery && (
               <button
                 type="button"
@@ -401,7 +363,7 @@ export const BlogView: React.FC = () => {
                       className="hover:bg-blue-50/30 dark:hover:bg-slate-800/40 transition-colors group"
                     >
                       <td className="py-3.5 pl-4 pr-3 whitespace-nowrap text-xs font-medium text-slate-400 dark:text-slate-500">
-                        #{index + 1}
+                        #{(page - 1) * PAGE_SIZE + index + 1}
                       </td>
 
                       <td className="py-3.5 px-3 whitespace-nowrap max-w-[320px]">
@@ -420,7 +382,7 @@ export const BlogView: React.FC = () => {
                               {post.title}
                             </div>
                             <div className="text-[11px] text-blue-600 dark:text-blue-400 font-mono truncate mt-0.5">
-                              /blog/{post.slug || post.id}
+                              /blogs/{post.slug || post.id}
                             </div>
                           </div>
                         </div>
@@ -522,38 +484,7 @@ export const BlogView: React.FC = () => {
             </table>
           </div>
 
-          <div
-            className={`px-4 py-3 border-t flex flex-col sm:flex-row items-center justify-between gap-3 text-xs ${theme === 'dark' ? 'bg-slate-900/90 border-slate-800' : 'bg-slate-50 border-slate-200'
-              }`}
-          >
-            <div className="text-slate-500 text-xs">
-              Showing <span className="font-bold text-slate-800 dark:text-slate-200">{firstShown}</span> to{' '}
-              <span className="font-bold text-slate-800 dark:text-slate-200">{lastShown}</span> of{' '}
-              <span className="font-bold text-slate-800 dark:text-slate-200">{totalArticles}</span> articles
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setPage((current) => Math.max(1, current - 1))}
-                disabled={page <= 1}
-                className="px-2.5 py-1 rounded-[4px] border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Previous
-              </button>
-              <span className="px-2.5 py-1 rounded-[4px] bg-blue-600 text-white text-xs font-bold shadow-xs">
-                {page} / {totalPages}
-              </span>
-              <button
-                type="button"
-                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-                disabled={page >= totalPages}
-                className="px-2.5 py-1 rounded-[4px] border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Next
-              </button>
-            </div>
-          </div>
+          {paginationBar}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -643,7 +574,7 @@ export const BlogView: React.FC = () => {
 
                     <div className="flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 font-mono truncate">
                       <LinkIcon className="w-3 h-3 shrink-0" />
-                      <span className="truncate">krikotrip.com/blog/{post.slug || post.id}</span>
+                      <span className="truncate">krikotrip.com/blogs/{post.slug || post.id}</span>
                     </div>
 
                     {post.tags && post.tags.length > 0 && (
@@ -726,6 +657,12 @@ export const BlogView: React.FC = () => {
               </article>
             ))
           )}
+        </div>
+      )}
+
+      {viewMode === 'grid' && totalPages > 1 && (
+        <div className="rounded-[4px] border-x border-b border-slate-200 dark:border-slate-800 overflow-hidden">
+          {paginationBar}
         </div>
       )}
 
