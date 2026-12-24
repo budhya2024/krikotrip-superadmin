@@ -295,21 +295,6 @@ export async function fetchReceivables(params: ReceivablesParams): Promise<Recei
   return (await http.get('/admin/payments/receivables', { params: toQueryParams(params) })) as unknown as ReceivablesResponse
 }
 
-export async function downloadLedgerCsv(filters: LedgerFilters): Promise<void> {
-  const response = await http.get<Blob>('/admin/payments/export.csv', {
-    params: toQueryParams(filters),
-    responseType: 'blob',
-  })
-  const downloadUrl = URL.createObjectURL(response.data)
-  const link = document.createElement('a')
-  link.href = downloadUrl
-  link.download = `krikotrip-payments-${new Date().toISOString().slice(0, 10)}.csv`
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  URL.revokeObjectURL(downloadUrl)
-}
-
 export async function fetchVendorSettlement(vendorId: string): Promise<VendorSettlement> {
   const res = (await http.get(`/admin/vendors/${vendorId}/settlement`)) as { data: VendorSettlement }
   return res.data
