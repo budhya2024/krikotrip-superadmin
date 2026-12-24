@@ -1,10 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { toUserMessage } from '../../lib/api-error';
-import { FOCUS_PARAM } from '../../lib/navigation';
-import { getEnquiryStatusBadge } from '../../lib/enquiry-status';
-import { EnquiryStatusBadge } from '../common/EnquiryStatusBadge';
+import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { formatInr } from '../../lib/format';
+import { toast } from 'sonner';
 import {
   Search,
   Eye,
@@ -16,6 +12,7 @@ import {
   Clock,
   Calculator,
   MapPin,
+  Filter,
   RotateCcw,
   Compass,
   X,
@@ -23,24 +20,26 @@ import {
   User,
   Copy,
   Check,
+  Calendar,
   DollarSign,
   Tag,
-  Download,
   Loader2,
-  ChevronLeft,
-  ChevronRight,
   AlertCircle,
-  Sparkles,
-  ArrowRight,
   ShieldCheck,
   FileText,
   Star,
 } from 'lucide-react';
-import type { Vendor } from '../../types';
-import { useTheme } from '../../context/use-theme';
-import { DropdownFilter } from '../common/DropdownFilter';
-import { DeleteConfirmModal } from '../common/DeleteConfirmModal';
+import { toUserMessage } from '../../lib/api-error';
+import { FOCUS_PARAM } from '../../lib/navigation';
+import { ENQUIRY_STATUSES, getEnquiryStatusBadge } from '../../lib/enquiry-status';
+import { getDestinationBadgeStyle } from '../../lib/destinations';
+import { formatDateTime, formatInr, fromPaise, toPaise } from '../../lib/format';
 import { calculateAdminQuote } from '../../lib/pricing';
+import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useTheme } from '../../context/use-theme';
+import { EnquiryStatusBadge } from '../common/EnquiryStatusBadge';
+import { DropdownFilter, type DropdownFilterOption } from '../common/DropdownFilter';
+import { DeleteConfirmModal } from '../common/DeleteConfirmModal';
 import {
   useAdminEnquiriesQuery,
   useAdminEnquiryQuery,
@@ -48,11 +47,9 @@ import {
   useUpdateEnquiryPricingMutation,
   useUpdateEnquiryTripDetailsMutation,
   useDeleteEnquiryMutation,
-  exportEnquiriesCsv,
   type AdminEnquiryListItem,
   type AdminEnquiryDetail,
   type EnquiryStatus,
-  type EnquirySource,
 } from '../../api/enquiries';
 import {
   useVendorsQuery,
@@ -63,49 +60,374 @@ import {
 import { useDestinationsQuery } from '../../api/destinations';
 import { BookingPaymentsSection } from './BookingPaymentsSection';
 
-export interface BookingEnquiryViewProps {
-  vendors?: Vendor[];
-  initialEnquiries?: unknown[];
-}
+const PAGE_SIZE = 20;
+const PAGE_WINDOW = 2;
+const ALL = 'All';
+const DEFAULT_MARKUP_PERCENT = 15;
+const DEFAULT_TAX_PERCENT = 5;
 
-function getSourceBadge(source: EnquirySource) {
-  switch (source) {
-    case 'package_booking':
-      return {
-        label: 'Package Booking',
-        className: 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200 dark:border-blue-800',
-      };
-    case 'callback_request':
-      return {
-        label: 'Callback Request',
-        className: 'bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border-purple-200 dark:border-purple-800',
-      };
-    case 'hero_search':
-      return {
-        label: 'Hero Search',
-        className: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
-      };
-    case 'chatbot':
-      return {
-        label: 'Chatbot Lead',
-        className: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
-      };
-    case 'admin':
+type StatusFilter = EnquiryStatus | typeof ALL;
+
+const STATUS_FILTER_ORDER: readonly EnquiryStatus[] = [
+  'pending',
+  'new',
+  'in_progress',
+  'confirmed',
+  'completed',
+  'cancelled',
+];
+
+const STATUS_FILTER_STYLES: Record<EnquiryStatus, { label: string; icon: React.ReactNode; badgeColor: string }> = {
+  pending: {
+    label: 'Pending',
+    icon: <Clock className="w-4 h-4 text-amber-500" />,
+    badgeColor: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+  },
+  new: {
+    label: 'New Leads',
+    icon: <Clock className="w-4 h-4 text-blue-500" />,
+    badgeColor: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
+  },
+  in_progress: {
+    label: 'In Progress',
+    icon: <Clock className="w-4 h-4 text-amber-500" />,
+    badgeColor: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+  },
+  confirmed: {
+    label: 'Confirmed',
+    icon: <CheckCircle2 className="w-4 h-4 text-emerald-500" />,
+    badgeColor: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+  },
+  completed: {
+    label: 'Completed',
+    icon: <ShieldCheck className="w-4 h-4 text-blue-500" />,
+    badgeColor: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
+  },
+  cancelled: {
+    label: 'Cancelled',
+    icon: <XCircle className="w-4 h-4 text-rose-500" />,
+    badgeColor: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300',
+  },
+};
+
+const textActionClassName =
+  'text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:no-underline disabled:cursor-not-allowed';
+const drawerCardClassName = 'p-2 rounded-[4px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700';
+const drawerLabelClassName = 'text-slate-400 block text-[11px]';
+const drawerInputClassName =
+  'w-full p-2 text-xs rounded-[4px] border outline-none font-medium bg-white border-slate-200 text-slate-900 focus:border-blue-600 dark:bg-slate-800 dark:border-slate-700 dark:text-white dark:focus:border-blue-500';
+const modalInputClassName =
+  'w-full p-2 rounded-[4px] border outline-none font-medium bg-slate-50 border-slate-200 text-slate-900 dark:bg-slate-800 dark:border-slate-700 dark:text-white';
+const modalCancelButtonClassName =
+  'px-4 py-2 text-sm font-semibold rounded-[4px] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer';
+const paginationButtonClassName =
+  'px-2.5 py-1 rounded-[4px] border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:text-slate-400 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-transparent';
+
+const parseNonNegative = (value: string): number => Math.max(0, parseFloat(value) || 0);
+
+const formatOptionalInr = (paise: number | null): string => (paise === null ? '—' : formatInr(paise));
+
+const formatSignedInr = (paise: number): string => (paise < 0 ? formatInr(paise) : `+${formatInr(paise)}`);
+
+const formatOptionalPercent = (percent: number | null): string => (percent === null ? '—' : `${percent}%`);
+
+const packageLabel = (enquiry: AdminEnquiryListItem): string => enquiry.packageTitle ?? 'General Enquiry';
+
+const appliedDiscountPaise = (enquiry: AdminEnquiryListItem): number =>
+  Math.max(enquiry.discountPaise, enquiry.couponDiscountPaise + enquiry.loyaltyDiscountPaise);
+
+const guestInitials = (name: string): string =>
+  name
+    .split(' ')
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+const lifecycleActiveClassName = (status: EnquiryStatus): string => {
+  switch (status) {
+    case 'confirmed':
+      return 'bg-emerald-600 text-white border-emerald-600';
+    case 'in_progress':
+      return 'bg-amber-600 text-white border-amber-600';
+    case 'cancelled':
+      return 'bg-rose-600 text-white border-rose-600';
     default:
-      return {
-        label: 'Direct / Admin',
-        className: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700',
-      };
+      return 'bg-blue-600 text-white border-blue-600';
   }
+};
+
+interface DrawerSectionProps {
+  icon: React.ReactNode;
+  title: string;
+  action?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
 }
 
-export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors: propVendors = [] }) => {
+const DrawerSection: React.FC<DrawerSectionProps> = ({ icon, title, action, className = '', children }) => (
+  <div
+    className={`p-4 rounded-[4px] border space-y-3 bg-slate-50/70 border-slate-200 dark:bg-slate-800/40 dark:border-slate-700/80 ${className}`}
+  >
+    <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-700">
+      <div className="flex items-center gap-2">
+        {icon}
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">{title}</h4>
+      </div>
+      {action}
+    </div>
+    {children}
+  </div>
+);
+
+interface ModalNumberFieldProps {
+  label: string;
+  hint: string;
+  value: number;
+  max?: number;
+  onChange: (value: number) => void;
+}
+
+const ModalNumberField: React.FC<ModalNumberFieldProps> = ({ label, hint, value, max, onChange }) => (
+  <div>
+    <label className="block font-semibold mb-1">{label}</label>
+    <input
+      type="number"
+      min="0"
+      max={max}
+      value={value}
+      onChange={(e) => onChange(parseNonNegative(e.target.value))}
+      className={modalInputClassName}
+    />
+    <span className="text-[11px] text-slate-400">{hint}</span>
+  </div>
+);
+
+interface PricingModalProps {
+  enquiry: AdminEnquiryDetail;
+  onClose: () => void;
+}
+
+const PricingModal: React.FC<PricingModalProps> = ({ enquiry, onClose }) => {
+  const updatePricingMutation = useUpdateEnquiryPricingMutation();
+  const [baseCost, setBaseCost] = useState(() => fromPaise(enquiry.baseCostPaise ?? 0));
+  const [markupPercent, setMarkupPercent] = useState(enquiry.markupPercent ?? DEFAULT_MARKUP_PERCENT);
+  const [taxPercent, setTaxPercent] = useState(enquiry.taxPercent ?? DEFAULT_TAX_PERCENT);
+  const [discountAmount, setDiscountAmount] = useState(() => fromPaise(appliedDiscountPaise(enquiry)));
+
+  const quote = calculateAdminQuote({
+    baseCostPaise: toPaise(baseCost),
+    markupPercent,
+    taxPercent,
+    discountPaise: toPaise(discountAmount),
+  });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await updatePricingMutation.mutateAsync({
+        id: enquiry.id,
+        baseCostPaise: quote.baseCostPaise,
+        markupPercent,
+        taxPercent,
+        discountPaise: quote.discountPaise,
+      });
+      toast.success('Pricing quote saved successfully!');
+      onClose();
+    } catch (error: unknown) {
+      toast.error(toUserMessage(error));
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60">
+      <div className="w-full max-w-lg rounded-[4px] border p-6 bg-white border-slate-200 text-slate-900 dark:bg-slate-900 dark:border-slate-800 dark:text-white">
+        <div className="flex items-center justify-between pb-3.5 border-b border-slate-200 dark:border-slate-800">
+          <div>
+            <span className="text-xs font-semibold text-blue-600 uppercase">Price &amp; Margin Management</span>
+            <h3 className="font-semibold text-base text-slate-900 dark:text-white">{packageLabel(enquiry)}</h3>
+            <p className="text-xs text-slate-500">Guest: {enquiry.customerName}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 rounded-[4px] text-slate-400 hover:text-slate-600 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <ModalNumberField label="Vendor Net Cost (₹)" hint="Paid to vendor" value={baseCost} onChange={setBaseCost} />
+            <ModalNumberField
+              label="Agency Markup (%)"
+              hint="Profit percentage"
+              value={markupPercent}
+              max={500}
+              onChange={setMarkupPercent}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <ModalNumberField
+              label="Taxes / GST (%)"
+              hint="Government taxes"
+              value={taxPercent}
+              max={100}
+              onChange={setTaxPercent}
+            />
+            <ModalNumberField
+              label="Promo Discount (₹)"
+              hint="Direct deduction"
+              value={discountAmount}
+              onChange={setDiscountAmount}
+            />
+          </div>
+
+          <div className="p-3.5 rounded-[4px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2 text-sm">
+            <div className="flex justify-between">
+              <span className="text-slate-500">Base Net Cost:</span>
+              <span className="font-semibold">{formatInr(quote.baseCostPaise)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Agency Profit Margin:</span>
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                {formatSignedInr(quote.agencyMarginPaise)} ({markupPercent}%)
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Taxes ({taxPercent}%):</span>
+              <span>+{formatInr(quote.taxPaise)}</span>
+            </div>
+            {quote.discountPaise > 0 && (
+              <div className="flex justify-between text-rose-600">
+                <span>Discount:</span>
+                <span>-{formatInr(quote.discountPaise)}</span>
+              </div>
+            )}
+            <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center">
+              <span className="font-semibold text-slate-900 dark:text-white">Final Quoted Selling Price:</span>
+              <span className="text-xl font-bold text-blue-600 dark:text-blue-400">
+                {formatInr(quote.finalPricePaise)}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button type="button" onClick={onClose} className={modalCancelButtonClassName}>
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={updatePricingMutation.isPending}
+              className="px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-[4px] disabled:opacity-50 cursor-pointer"
+            >
+              {updatePricingMutation.isPending ? 'Saving...' : 'Save & Apply Quotation'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+interface CancelEnquiryModalProps {
+  enquiryId: string;
+  onClose: () => void;
+}
+
+const CancelEnquiryModal: React.FC<CancelEnquiryModalProps> = ({ enquiryId, onClose }) => {
+  const updateStatusMutation = useUpdateEnquiryStatusMutation();
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cancelReason = reason.trim();
+    if (!cancelReason) {
+      setError('Cancellation reason is required.');
+      return;
+    }
+    try {
+      await updateStatusMutation.mutateAsync({ id: enquiryId, status: 'cancelled', cancelReason });
+      toast.success('Enquiry has been cancelled and reservations released.');
+      onClose();
+    } catch (submitError: unknown) {
+      setError(toUserMessage(submitError));
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60">
+      <form
+        onSubmit={handleSubmit}
+        className="w-full max-w-md rounded-[4px] border p-6 bg-white border-slate-200 text-slate-900 dark:bg-slate-900 dark:border-slate-800 dark:text-white"
+      >
+        <div className="flex items-center justify-between pb-3.5 border-b border-slate-200 dark:border-slate-800">
+          <div>
+            <h3 className="font-semibold text-base">Cancel Booking Enquiry</h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Any reserved loyalty points or discounts go back to the guest.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 rounded-[4px] text-slate-400 hover:text-slate-600 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="mt-4 space-y-3.5 text-sm">
+          {error && (
+            <div className="p-3 rounded-[4px] bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/80 text-xs font-semibold text-rose-700 dark:text-rose-300">
+              {error}
+            </div>
+          )}
+
+          <div>
+            <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Cancellation Reason *</label>
+            <textarea
+              rows={3}
+              required
+              autoFocus
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="e.g. Customer decided on alternate destination, pricing non-alignment, etc."
+              className={`${modalInputClassName} text-sm resize-none`}
+            />
+            <span className="text-xs text-slate-400 mt-1 block">A cancellation reason is required.</span>
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button type="button" onClick={onClose} className={modalCancelButtonClassName}>
+              Go Back
+            </button>
+            <button
+              type="submit"
+              disabled={updateStatusMutation.isPending}
+              className="flex items-center gap-1.5 px-5 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-[4px] disabled:opacity-50 cursor-pointer"
+            >
+              <XCircle className="w-4 h-4" />
+              <span>{updateStatusMutation.isPending ? 'Processing...' : 'Confirm Cancellation'}</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+export const BookingEnquiryView: React.FC = () => {
   const { theme } = useTheme();
 
   const vendorsQuery = useVendorsQuery({ limit: 100 });
   const destinationsQuery = useDestinationsQuery();
-  const allVendors = vendorsQuery.data?.items || propVendors;
-  const destinationsList = destinationsQuery.data || [];
+  const allVendors = vendorsQuery.data?.items ?? [];
+  const destinationsList = destinationsQuery.data ?? [];
 
   const assignVendorMutation = useAssignVendorLeadMutation();
   const recordVendorResponseMutation = useRecordVendorLeadResponseMutation();
@@ -116,32 +438,23 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
   const [vendorActionError, setVendorActionError] = useState<string | null>(null);
   const [isConfirmingVendorRemoval, setIsConfirmingVendorRemoval] = useState(false);
 
-  const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [destinationFilter, setDestinationFilter] = useState<string>('All');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(ALL);
+  const [destinationFilter, setDestinationFilter] = useState<string>(ALL);
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
-  const limit = 20;
-
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedSearch(searchQuery.trim());
-      setPage(1);
-    }, 300);
-    return () => clearTimeout(handler);
-  }, [searchQuery]);
+  const debouncedSearch = useDebouncedValue(searchQuery.trim());
 
   const { data: enquiriesData, isLoading, isError, refetch } = useAdminEnquiriesQuery({
     q: debouncedSearch || undefined,
-    status: statusFilter !== 'all' ? statusFilter : undefined,
-    destinationId: destinationFilter !== 'All' ? destinationFilter : undefined,
+    status: statusFilter !== ALL ? statusFilter : undefined,
+    destinationId: destinationFilter !== ALL ? destinationFilter : undefined,
     page,
-    limit,
+    limit: PAGE_SIZE,
   });
 
-  const enquiriesList = enquiriesData?.data || [];
-  const meta = enquiriesData?.meta || { page: 1, limit: 20, total: 0, totalPages: 1 };
-  const facets = enquiriesData?.facets || { byStatus: {}, total: 0 };
+  const enquiriesList = enquiriesData?.data ?? [];
+  const meta = enquiriesData?.meta ?? { page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 };
+  const facets = enquiriesData?.facets ?? { byStatus: {}, total: 0 };
 
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedEnquiryId = searchParams.get(FOCUS_PARAM);
@@ -158,16 +471,10 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
   };
   const { data: selectedEnquiryDetail, isLoading: isLoadingDetail } = useAdminEnquiryQuery(selectedEnquiryId);
 
-  const [pricingEnquiry, setPricingEnquiry] = useState<AdminEnquiryListItem | AdminEnquiryDetail | null>(null);
-  const [baseCost, setBaseCost] = useState<number>(0);
-  const [markupPercent, setMarkupPercent] = useState<number>(15);
-  const [taxPercent, setTaxPercent] = useState<number>(5);
-  const [discountAmount, setDiscountAmount] = useState<number>(0);
-
+  const [pricingEnquiry, setPricingEnquiry] = useState<AdminEnquiryDetail | null>(null);
   const [deleteTargetEnquiry, setDeleteTargetEnquiry] = useState<AdminEnquiryListItem | null>(null);
-  const [cancelModalEnquiryId, setCancelModalEnquiryId] = useState<string | null>(null);
-  const [cancelReason, setCancelReason] = useState<string>('');
-  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelEnquiryId, setCancelEnquiryId] = useState<string | null>(null);
+  const [copiedEmail, setCopiedEmail] = useState(false);
 
   const [tripForm, setTripForm] = useState({
     hotelCategory: '',
@@ -180,12 +487,7 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
 
   const [adminNotesText, setAdminNotesText] = useState('');
 
-  const [copiedText, setCopiedText] = useState<string | null>(null);
-  const [isExporting, setIsExporting] = useState(false);
-  const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
-
   const updateStatusMutation = useUpdateEnquiryStatusMutation();
-  const updatePricingMutation = useUpdateEnquiryPricingMutation();
   const updateTripDetailsMutation = useUpdateEnquiryTripDetailsMutation();
   const deleteMutation = useDeleteEnquiryMutation();
 
@@ -204,115 +506,25 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
     setIsConfirmingVendorRemoval(false);
   }
 
-  const handleCopy = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedText(text);
-    setTimeout(() => setCopiedText(null), 2000);
+  const handleCopyEmail = async (email: string) => {
+    await navigator.clipboard.writeText(email);
+    setCopiedEmail(true);
+    setTimeout(() => setCopiedEmail(false), 2000);
   };
 
-  const handleExportCsv = async () => {
-    setIsExporting(true);
-    try {
-      await exportEnquiriesCsv({
-        q: debouncedSearch || undefined,
-        status: statusFilter !== 'all' ? statusFilter : undefined,
-        destinationId: destinationFilter !== 'All' ? destinationFilter : undefined,
-      });
-      setFeedbackMessage('CSV export downloaded successfully!');
-      setTimeout(() => setFeedbackMessage(null), 3000);
-    } catch (error: unknown) {
-      setFeedbackMessage(toUserMessage(error));
-      setTimeout(() => setFeedbackMessage(null), 3000);
-    } finally {
-      setIsExporting(false);
-    }
-  };
-
-  const openPricingModal = (enq: AdminEnquiryListItem | AdminEnquiryDetail) => {
-    setPricingEnquiry(enq);
-    const initialBase = (enq.baseCostPaise ?? 0) / 100;
-    const initialMarkup = enq.markupPercent ?? 15;
-    const initialTax = enq.taxPercent ?? 5;
-    const prefillDiscount =
-      Math.max(enq.discountPaise, enq.couponDiscountPaise + enq.loyaltyDiscountPaise) / 100;
-
-    setBaseCost(initialBase);
-    setMarkupPercent(initialMarkup);
-    setTaxPercent(initialTax);
-    setDiscountAmount(prefillDiscount);
-  };
-
-  const liveQuote = calculateAdminQuote({
-    baseCostPaise: Math.round(baseCost * 100),
-    markupPercent,
-    taxPercent,
-    discountPaise: Math.round(discountAmount * 100),
-  });
-
-  const handleSavePricing = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!pricingEnquiry) return;
-
-    try {
-      await updatePricingMutation.mutateAsync({
-        id: pricingEnquiry.id,
-        baseCostPaise: Math.round(baseCost * 100),
-        markupPercent,
-        taxPercent,
-        discountPaise: Math.round(discountAmount * 100),
-      });
-      setPricingEnquiry(null);
-      setFeedbackMessage('Pricing quote saved successfully!');
-      setTimeout(() => setFeedbackMessage(null), 3000);
-    } catch (error: unknown) {
-      setFeedbackMessage(toUserMessage(error));
-      setTimeout(() => setFeedbackMessage(null), 3000);
-    }
-  };
-
-  const handleStatusTransition = async (status: EnquiryStatus, note?: string) => {
+  const handleStatusTransition = async (status: EnquiryStatus) => {
     if (!selectedEnquiryDetail) return;
 
     if (status === 'cancelled') {
-      setCancelModalEnquiryId(selectedEnquiryDetail.id);
-      setCancelReason('');
-      setCancelError(null);
+      setCancelEnquiryId(selectedEnquiryDetail.id);
       return;
     }
 
     try {
-      await updateStatusMutation.mutateAsync({
-        id: selectedEnquiryDetail.id,
-        status,
-        note,
-      });
-      setFeedbackMessage(`Status updated to ${status}!`);
-      setTimeout(() => setFeedbackMessage(null), 3000);
+      await updateStatusMutation.mutateAsync({ id: selectedEnquiryDetail.id, status });
+      toast.success(`Status updated to ${getEnquiryStatusBadge(status).label}!`);
     } catch (error: unknown) {
-      setFeedbackMessage(toUserMessage(error));
-      setTimeout(() => setFeedbackMessage(null), 3000);
-    }
-  };
-
-  const handleConfirmCancellation = async () => {
-    if (!cancelModalEnquiryId) return;
-    if (!cancelReason.trim()) {
-      setCancelError('Cancellation reason is required.');
-      return;
-    }
-
-    try {
-      await updateStatusMutation.mutateAsync({
-        id: cancelModalEnquiryId,
-        status: 'cancelled',
-        cancelReason: cancelReason.trim(),
-      });
-      setCancelModalEnquiryId(null);
-      setCancelReason('');
-      setFeedbackMessage('Enquiry has been cancelled and reservations released.');
-      setTimeout(() => setFeedbackMessage(null), 3000);
-    } catch (error: unknown) {
-      setCancelError(toUserMessage(error));
+      toast.error(toUserMessage(error));
     }
   };
 
@@ -327,11 +539,9 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
         travelDate: tripForm.travelDate || null,
         travellers: tripForm.travellers,
       });
-      setFeedbackMessage('Trip details updated successfully!');
-      setTimeout(() => setFeedbackMessage(null), 3000);
+      toast.success('Trip details updated successfully!');
     } catch (error: unknown) {
-      setFeedbackMessage(toUserMessage(error));
-      setTimeout(() => setFeedbackMessage(null), 3000);
+      toast.error(toUserMessage(error));
     }
   };
 
@@ -356,8 +566,7 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
           vendorId: tripForm.assignedVendorId || null,
         },
       });
-      setFeedbackMessage(removesVendor ? 'Vendor partner removed from this lead.' : 'Lead sent to the vendor partner.');
-      setTimeout(() => setFeedbackMessage(null), 3000);
+      toast.success(removesVendor ? 'Vendor partner removed from this lead.' : 'Lead sent to the vendor partner.');
     } catch (error: unknown) {
       setVendorActionError(toUserMessage(error));
     }
@@ -374,12 +583,11 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
           note: `Admin recorded response on behalf of partner (${decision})`,
         },
       });
-      setFeedbackMessage(
+      toast.success(
         decision === 'accepted'
           ? 'Lead accepted! Booking moved to In Progress.'
           : 'Lead declined by partner vendor.'
       );
-      setTimeout(() => setFeedbackMessage(null), 3000);
     } catch (error: unknown) {
       setVendorActionError(toUserMessage(error));
     }
@@ -396,8 +604,7 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
           feedback: tourFeedbackText.trim() || null,
         },
       });
-      setFeedbackMessage('Vendor tour feedback recorded successfully!');
-      setTimeout(() => setFeedbackMessage(null), 3000);
+      toast.success('Vendor tour feedback recorded successfully!');
       setTourFeedbackText('');
     } catch (error: unknown) {
       setVendorActionError(toUserMessage(error));
@@ -411,11 +618,9 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
         id: selectedEnquiryDetail.id,
         adminNotes: adminNotesText || null,
       });
-      setFeedbackMessage('Internal admin notes saved!');
-      setTimeout(() => setFeedbackMessage(null), 3000);
+      toast.success('Internal admin notes saved!');
     } catch (error: unknown) {
-      setFeedbackMessage(toUserMessage(error));
-      setTimeout(() => setFeedbackMessage(null), 3000);
+      toast.error(toUserMessage(error));
     }
   };
 
@@ -426,20 +631,40 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
       if (selectedEnquiryId === deleteTargetEnquiry.id) {
         setSelectedEnquiryId(null);
       }
-      setDeleteTargetEnquiry(null);
-      setFeedbackMessage('Enquiry record deleted.');
-      setTimeout(() => setFeedbackMessage(null), 3000);
+      toast.success('Enquiry record deleted.');
     } catch (error: unknown) {
-      setFeedbackMessage(toUserMessage(error));
-      setTimeout(() => setFeedbackMessage(null), 3000);
+      toast.error(toUserMessage(error));
     }
   };
 
-  const destinationOptions = [
+  const changeSearch = (value: string) => {
+    setSearchQuery(value);
+    setPage(1);
+  };
+
+  const changeDestinationFilter = (value: string) => {
+    setDestinationFilter(value);
+    setPage(1);
+  };
+
+  const changeStatusFilter = (value: string) => {
+    setStatusFilter(ENQUIRY_STATUSES.find((status) => status === value) ?? ALL);
+    setPage(1);
+  };
+
+  const resetFilters = () => {
+    setDestinationFilter(ALL);
+    setStatusFilter(ALL);
+    setSearchQuery('');
+    setPage(1);
+  };
+
+  const destinationOptions: DropdownFilterOption[] = [
     {
-      value: 'All',
+      value: ALL,
       label: 'All Destinations',
       icon: <Compass className="w-4 h-4 text-blue-600 dark:text-blue-400" />,
+      badge: facets.total,
     },
     ...destinationsList.map((dest) => ({
       value: dest.id,
@@ -448,180 +673,49 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
     })),
   ];
 
+  const statusOptions: DropdownFilterOption[] = [
+    {
+      value: ALL,
+      label: 'All Statuses',
+      icon: <Filter className="w-4 h-4 text-slate-400" />,
+      badge: facets.total,
+    },
+    ...STATUS_FILTER_ORDER.map((status) => ({
+      value: status,
+      ...STATUS_FILTER_STYLES[status],
+      badge: facets.byStatus[status] ?? 0,
+    })),
+  ];
+
+  const selectedDestinationName = destinationsList.find((dest) => dest.id === destinationFilter)?.name ?? destinationFilter;
+  const totalPages = Math.max(1, meta.totalPages);
+  const firstShown = enquiriesList.length > 0 ? (meta.page - 1) * meta.limit + 1 : 0;
+  const lastShown = enquiriesList.length > 0 ? firstShown + enquiriesList.length - 1 : 0;
+  const pageNumbers = Array.from({ length: totalPages }, (_, index) => index + 1).filter(
+    (pageNumber) => Math.abs(pageNumber - page) <= PAGE_WINDOW
+  );
+  const closeDrawer = () => setSelectedEnquiryId(null);
+
   return (
-    <div className="space-y-4">
-      {feedbackMessage && (
-        <div className="px-4 py-2.5 rounded-[4px] bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-semibold flex items-center justify-between animate-in fade-in duration-200">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span>{feedbackMessage}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setFeedbackMessage(null)}
-            className="text-emerald-600 hover:text-emerald-900 dark:text-emerald-400"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
+    <div className="space-y-5">
       <div
-        className={`p-3 rounded-[4px] border flex items-center gap-1.5 overflow-x-auto text-xs ${
-          theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
-        }`}
-      >
-        <button
-          type="button"
-          onClick={() => {
-            setStatusFilter('all');
-            setPage(1);
-          }}
-          className={`px-3 py-1.5 rounded-[4px] font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
-            statusFilter === 'all'
-              ? 'bg-blue-600 text-white'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+        className={`p-4 rounded-[4px] border space-y-3 ${theme === 'dark'
+          ? 'bg-slate-900 border-slate-800'
+          : 'bg-white border-slate-200'
           }`}
-        >
-          <span>All Leads &amp; Bookings</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-black/20 text-white font-bold">
-            {facets.total ?? meta.total}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setStatusFilter('new');
-            setPage(1);
-          }}
-          className={`px-3 py-1.5 rounded-[4px] font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
-            statusFilter === 'new'
-              ? 'bg-sky-600 text-white'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-          }`}
-        >
-          <Clock className="w-3.5 h-3.5" />
-          <span>New</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 font-bold">
-            {facets.byStatus?.new ?? 0}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setStatusFilter('pending');
-            setPage(1);
-          }}
-          className={`px-3 py-1.5 rounded-[4px] font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
-            statusFilter === 'pending'
-              ? 'bg-amber-600 text-white'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-          }`}
-        >
-          <Clock className="w-3.5 h-3.5" />
-          <span>Pending</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 font-bold">
-            {facets.byStatus?.pending ?? 0}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setStatusFilter('in_progress');
-            setPage(1);
-          }}
-          className={`px-3 py-1.5 rounded-[4px] font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
-            statusFilter === 'in_progress'
-              ? 'bg-indigo-600 text-white'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-          }`}
-        >
-          <Clock className="w-3.5 h-3.5" />
-          <span>In Progress</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 font-bold">
-            {facets.byStatus?.in_progress ?? 0}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setStatusFilter('confirmed');
-            setPage(1);
-          }}
-          className={`px-3 py-1.5 rounded-[4px] font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
-            statusFilter === 'confirmed'
-              ? 'bg-emerald-600 text-white'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-          }`}
-        >
-          <CheckCircle2 className="w-3.5 h-3.5" />
-          <span>Confirmed</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-bold">
-            {facets.byStatus?.confirmed ?? 0}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setStatusFilter('completed');
-            setPage(1);
-          }}
-          className={`px-3 py-1.5 rounded-[4px] font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
-            statusFilter === 'completed'
-              ? 'bg-blue-600 text-white'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-          }`}
-        >
-          <ShieldCheck className="w-3.5 h-3.5" />
-          <span>Completed</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 font-bold">
-            {facets.byStatus?.completed ?? 0}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setStatusFilter('cancelled');
-            setPage(1);
-          }}
-          className={`px-3 py-1.5 rounded-[4px] font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
-            statusFilter === 'cancelled'
-              ? 'bg-rose-600 text-white'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-          }`}
-        >
-          <XCircle className="w-3.5 h-3.5" />
-          <span>Cancelled</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-bold">
-            {facets.byStatus?.cancelled ?? 0}
-          </span>
-        </button>
-      </div>
-
-      <div
-        className={`p-3.5 rounded-[4px] border space-y-3 ${
-          theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
-        }`}
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               type="text"
-              placeholder="Search reference, guest name, phone, package..."
+              placeholder="Search leads, vendors, clients..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className={`w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-[4px] border outline-none ${
-                theme === 'dark'
-                  ? 'bg-slate-800 border-slate-700 text-white focus:border-blue-500'
-                  : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-blue-600'
-              }`}
+              onChange={(e) => changeSearch(e.target.value)}
+              className={`w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-[4px] border outline-none ${theme === 'dark'
+                ? 'bg-slate-800 border-slate-700 text-white focus:border-blue-500'
+                : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-blue-600'
+                }`}
             />
           </div>
 
@@ -629,39 +723,24 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
             <DropdownFilter
               label="Destination"
               value={destinationFilter}
-              onChange={(value) => {
-                setDestinationFilter(value);
-                setPage(1);
-              }}
+              onChange={changeDestinationFilter}
               options={destinationOptions}
               icon={<MapPin className="w-4 h-4 text-blue-600 dark:text-blue-400" />}
             />
 
-            <button
-              type="button"
-              disabled={isExporting}
-              onClick={handleExportCsv}
-              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-[4px] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
-              title="Export enquiries to CSV"
-            >
-              {isExporting ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
-              ) : (
-                <Download className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              )}
-              <span>Export CSV</span>
-            </button>
+            <DropdownFilter
+              label="Status"
+              value={statusFilter}
+              onChange={changeStatusFilter}
+              options={statusOptions}
+              icon={<Filter className="w-4 h-4 text-blue-600 dark:text-blue-400" />}
+            />
 
-            {(statusFilter !== 'all' || destinationFilter !== 'All' || searchQuery) && (
+            {(destinationFilter !== ALL || statusFilter !== ALL || searchQuery) && (
               <button
                 type="button"
-                onClick={() => {
-                  setStatusFilter('all');
-                  setDestinationFilter('All');
-                  setSearchQuery('');
-                  setPage(1);
-                }}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-[4px] border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-rose-600 hover:border-rose-300 dark:hover:border-rose-800 transition-colors"
+                onClick={resetFilters}
+                className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-[4px] border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-rose-600 hover:border-rose-300 dark:hover:border-rose-800 transition-colors cursor-pointer"
                 title="Reset all filters"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -671,49 +750,58 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
           </div>
         </div>
 
+        {(destinationFilter !== ALL || statusFilter !== ALL) && (
+          <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 flex-wrap">
+            <span className="font-semibold text-slate-400 text-[11px] uppercase tracking-wider">
+              Active Filters:
+            </span>
+            {destinationFilter !== ALL && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-semibold text-xs">
+                <MapPin className="w-3.5 h-3.5 text-blue-500" />
+                <span>Destination: {selectedDestinationName}</span>
+                <button
+                  type="button"
+                  onClick={() => changeDestinationFilter(ALL)}
+                  className="hover:text-rose-500 cursor-pointer ml-0.5"
+                  title="Clear destination filter"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </span>
+            )}
+            {statusFilter !== ALL && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 font-semibold text-xs">
+                <Filter className="w-3.5 h-3.5 text-amber-500" />
+                <span>Status: {getEnquiryStatusBadge(statusFilter).label}</span>
+                <button
+                  type="button"
+                  onClick={() => changeStatusFilter(ALL)}
+                  className="hover:text-rose-500 cursor-pointer ml-0.5"
+                  title="Clear status filter"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       <div
-        className={`rounded-[4px] border overflow-hidden shadow-xs ${
-          theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
-        }`}
+        className={`rounded-[4px] border overflow-hidden shadow-xs ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+          }`}
       >
         <div
-          className={`px-4 py-3 border-b flex items-center justify-between gap-3 text-xs ${
-            theme === 'dark' ? 'bg-slate-900/90 border-slate-800' : 'bg-slate-50 border-slate-200'
-          }`}
+          className={`px-4 py-3 border-b flex items-center justify-between gap-3 text-xs ${theme === 'dark' ? 'bg-slate-900/90 border-slate-800' : 'bg-slate-50 border-slate-200'
+            }`}
         >
           <div className="flex items-center gap-2">
             <span className="font-semibold text-slate-800 dark:text-slate-200">
-              Enquiries &amp; Bookings Registry
+              Booking Enquiries Log
             </span>
             <span className="text-xs text-slate-400 font-medium">
-              • Showing {enquiriesList.length} of {meta.total} records
+              • {meta.total} Records
             </span>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={page <= 1 || isLoading}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="p-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"
-              title="Previous Page"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-            </button>
-            <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs px-1">
-              Page {meta.page} / {meta.totalPages || 1}
-            </span>
-            <button
-              type="button"
-              disabled={page >= meta.totalPages || isLoading}
-              onClick={() => setPage((p) => p + 1)}
-              className="p-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"
-              title="Next Page"
-            >
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
           </div>
         </div>
 
@@ -721,7 +809,7 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
           {isLoading ? (
             <div className="p-12 text-center space-y-2">
               <Loader2 className="w-6 h-6 text-blue-600 animate-spin mx-auto" />
-              <p className="text-xs text-slate-500 font-medium">Loading enquiries registry...</p>
+              <p className="text-xs text-slate-500 font-medium">Loading booking enquiries...</p>
             </div>
           ) : isError ? (
             <div className="p-10 text-center space-y-3">
@@ -730,7 +818,7 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
               <button
                 type="button"
                 onClick={() => void refetch()}
-                className="px-3 py-1.5 rounded-[4px] bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700"
+                className="px-3 py-1.5 rounded-[4px] bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 cursor-pointer"
               >
                 Retry
               </button>
@@ -738,7 +826,7 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
           ) : enquiriesList.length === 0 ? (
             <div className="p-12 text-center space-y-2">
               <Compass className="w-8 h-8 text-slate-400 mx-auto" />
-              <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">No Enquiries Found</h4>
+              <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-300">No Enquiries Found</h4>
               <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
                 No booking requests or enquiries match your active search and filter criteria.
               </p>
@@ -747,17 +835,15 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
             <table className="min-w-full text-left text-xs sm:text-sm border-collapse">
               <thead>
                 <tr
-                  className={`border-b text-[11px] font-semibold uppercase tracking-wider ${
-                    theme === 'dark'
-                      ? 'border-slate-800 bg-slate-800/60 text-slate-400'
-                      : 'border-slate-200 bg-slate-50 text-slate-500'
-                  }`}
+                  className={`border-b text-[11px] font-semibold uppercase tracking-wider ${theme === 'dark'
+                    ? 'border-slate-800 bg-slate-800/60 text-slate-400'
+                    : 'border-slate-200 bg-slate-50 text-slate-500'
+                    }`}
                 >
-                  <th className="py-3.5 pl-4 pr-2 font-semibold whitespace-nowrap text-left w-12">#</th>
-                  <th className="py-3.5 px-3 font-semibold whitespace-nowrap text-left">REFERENCE</th>
-                  <th className="py-3.5 px-3 font-semibold whitespace-nowrap text-left">SOURCE</th>
-                  <th className="py-3.5 px-3 font-semibold whitespace-nowrap text-left">GUEST DETAILS</th>
-                  <th className="py-3.5 px-3 font-semibold whitespace-nowrap text-left">REQUESTED ITEM</th>
+                  <th className="py-3.5 pl-4 pr-3 font-semibold whitespace-nowrap text-left w-16">SL. NO.</th>
+                  <th className="py-3.5 px-3 font-semibold whitespace-nowrap text-left">BOOKING ID</th>
+                  <th className="py-3.5 px-3.5 font-semibold whitespace-nowrap text-left">GUEST DETAILS</th>
+                  <th className="py-3.5 px-3.5 font-semibold whitespace-nowrap text-left">SELECTED PACKAGE</th>
                   <th className="py-3.5 px-3 font-semibold whitespace-nowrap text-left">TRAVEL DATE</th>
                   <th className="py-3.5 px-3 font-semibold whitespace-nowrap text-left">GUESTS</th>
                   <th className="py-3.5 px-3 font-semibold whitespace-nowrap text-left">AMOUNT</th>
@@ -766,520 +852,337 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 font-medium">
-                {enquiriesList.map((enq, index) => {
-                  const sourceBadge = getSourceBadge(enq.source);
-                  const displayAmountPaise = enq.finalPricePaise ?? enq.estimatePaise ?? 0;
-                  const displayAmount = displayAmountPaise / 100;
-                  const isFinal = enq.finalPricePaise !== null && enq.finalPricePaise !== undefined;
+                {enquiriesList.map((enq, index) => (
+                  <tr
+                    key={enq.id}
+                    className="hover:bg-blue-50/30 dark:hover:bg-slate-800/40 transition-colors group"
+                  >
+                    <td className="py-3.5 pl-4 pr-3 whitespace-nowrap text-xs font-medium text-slate-400 dark:text-slate-500">
+                      #{(page - 1) * PAGE_SIZE + index + 1}
+                    </td>
 
-                  return (
-                    <tr
-                      key={enq.id}
-                      className="hover:bg-blue-50/30 dark:hover:bg-slate-800/40 transition-colors group"
-                    >
-                      <td className="py-3.5 pl-4 pr-2 whitespace-nowrap text-xs font-mono text-slate-400 dark:text-slate-500">
-                        {(page - 1) * limit + index + 1}
-                      </td>
+                    <td className="py-3.5 px-3 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedEnquiryId(enq.id)}
+                        className="font-mono font-semibold text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 hover:underline cursor-pointer"
+                        title="Click to view details"
+                      >
+                        {enq.reference}
+                      </button>
+                    </td>
 
-                      <td className="py-3.5 px-3 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedEnquiryId(enq.id)}
-                          className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                        >
-                          #{enq.reference}
-                        </button>
-                      </td>
+                    <td className="py-3.5 px-3.5 whitespace-nowrap">
+                      <div
+                        onClick={() => setSelectedEnquiryId(enq.id)}
+                        className="font-semibold text-slate-900 dark:text-white text-xs sm:text-sm cursor-pointer hover:text-blue-600 transition-colors"
+                      >
+                        {enq.customerName}
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-normal">
+                        {enq.phone ? `${enq.phoneCountryCode} ${enq.phone}` : 'N/A'}
+                      </div>
+                    </td>
 
-                      <td className="py-3.5 px-3 whitespace-nowrap">
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded-[4px] text-[10px] font-bold border ${sourceBadge.className}`}
-                        >
-                          {sourceBadge.label}
-                        </span>
-                      </td>
+                    <td className="py-3.5 px-3.5 whitespace-nowrap max-w-[280px]">
+                      <div
+                        onClick={() => setSelectedEnquiryId(enq.id)}
+                        className="font-semibold text-slate-800 dark:text-slate-200 text-xs sm:text-sm truncate cursor-pointer hover:text-blue-600 transition-colors"
+                        title={packageLabel(enq)}
+                      >
+                        {packageLabel(enq)}
+                      </div>
+                      <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 font-normal">
+                        {enq.packageTitle ? 'Tour Package' : 'No package selected'}
+                      </div>
+                    </td>
 
-                      <td className="py-3.5 px-3 whitespace-nowrap">
-                        <div
-                          onClick={() => setSelectedEnquiryId(enq.id)}
-                          className="font-semibold text-slate-900 dark:text-white text-xs sm:text-sm cursor-pointer hover:text-blue-600 transition-colors"
-                        >
-                          {enq.customerName}
-                        </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-normal">
-                          {enq.phoneCountryCode} {enq.phone}
-                        </div>
-                      </td>
+                    <td className="py-3.5 px-3 whitespace-nowrap text-xs text-slate-700 dark:text-slate-300">
+                      {enq.travelDate || 'Flexible'}
+                    </td>
 
-                      <td className="py-3.5 px-3 whitespace-nowrap max-w-[240px]">
-                        <div
-                          onClick={() => setSelectedEnquiryId(enq.id)}
-                          className="font-semibold text-slate-800 dark:text-slate-200 text-xs truncate cursor-pointer hover:text-blue-600 transition-colors"
-                          title={enq.packageTitle || 'Custom Callback Request'}
-                        >
-                          {enq.packageTitle || 'Custom Callback Request'}
-                        </div>
-                        <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 font-normal flex items-center gap-1">
-                          <MapPin className="w-3 h-3 text-blue-500" />
-                          <span>{enq.destinationName || 'General Enquiry'}</span>
-                        </div>
-                      </td>
+                    <td className="py-3.5 px-3 whitespace-nowrap text-xs text-slate-700 dark:text-slate-300">
+                      {enq.travellers} Pers.
+                    </td>
 
-                      <td className="py-3.5 px-3 whitespace-nowrap text-xs text-slate-700 dark:text-slate-300">
-                        {enq.travelDate || 'Flexible'}
-                      </td>
+                    <td className="py-3.5 px-3 whitespace-nowrap">
+                      <span className="font-semibold text-xs sm:text-sm text-slate-900 dark:text-white">
+                        {formatOptionalInr(enq.finalPricePaise ?? enq.estimatePaise)}
+                      </span>
+                    </td>
 
-                      <td className="py-3.5 px-3 whitespace-nowrap text-xs text-slate-700 dark:text-slate-300">
-                        {enq.travellers} {enq.travellers === 1 ? 'Guest' : 'Guests'}
-                      </td>
+                    <td className="py-3.5 px-3 whitespace-nowrap">
+                      <EnquiryStatusBadge status={enq.status} variant="text" />
+                    </td>
 
-                      <td className="py-3.5 px-3 whitespace-nowrap">
-                        <div className="font-bold text-slate-900 dark:text-white text-xs">
-                          ₹{displayAmount.toLocaleString('en-IN')}
-                        </div>
-                        <div className="text-[10px] text-slate-400 font-normal">
-                          {isFinal ? (
-                            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">(Final Quoted)</span>
-                          ) : (
-                            <span>(Initial Est.)</span>
-                          )}
-                        </div>
-                      </td>
-
-                      <td className="py-3.5 px-3 whitespace-nowrap">
-                        <EnquiryStatusBadge status={enq.status} />
-                      </td>
-
-                      <td className="py-3.5 pl-3 pr-4 whitespace-nowrap text-center">
-                        <div className="flex items-center justify-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedEnquiryId(enq.id)}
-                            className="p-1.5 rounded-[4px] text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                            title="View full enquiry & timeline"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => openPricingModal(enq)}
-                            className="p-1.5 rounded-[4px] text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                            title="Pricing & Profit Calculator"
-                          >
-                            <Calculator className="w-3.5 h-3.5" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTargetEnquiry(enq)}
-                            className="p-1.5 rounded-[4px] text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                            title="Delete enquiry"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
+                    <td className="py-3.5 pl-3 pr-4 whitespace-nowrap text-center">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedEnquiryId(enq.id)}
+                        className="p-1.5 rounded-[4px] text-blue-600 dark:text-blue-400 hover:text-blue-700 hover:bg-blue-50/50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        title="View Details"
+                      >
+                        <Eye className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           )}
         </div>
+
+        <div
+          className={`px-4 py-3 border-t flex flex-col sm:flex-row items-center justify-between gap-3 text-xs ${theme === 'dark' ? 'bg-slate-900/90 border-slate-800' : 'bg-slate-50 border-slate-200'
+            }`}
+        >
+          <div className="text-slate-500 text-xs">
+            Showing <span className="font-semibold text-slate-800 dark:text-slate-200">{firstShown}</span> to{' '}
+            <span className="font-semibold text-slate-800 dark:text-slate-200">{lastShown}</span> of{' '}
+            <span className="font-semibold text-slate-800 dark:text-slate-200">{meta.total}</span> enquiries
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={page <= 1 || isLoading}
+              onClick={() => setPage((previous) => Math.max(1, previous - 1))}
+              className={paginationButtonClassName}
+            >
+              Previous
+            </button>
+            {pageNumbers.map((pageNumber) => (
+              <button
+                key={pageNumber}
+                type="button"
+                onClick={() => setPage(pageNumber)}
+                className={
+                  pageNumber === page
+                    ? 'px-2.5 py-1 rounded-[4px] bg-blue-600 text-white text-xs font-semibold shadow-xs cursor-pointer'
+                    : paginationButtonClassName
+                }
+              >
+                {pageNumber}
+              </button>
+            ))}
+            <button
+              type="button"
+              disabled={page >= totalPages || isLoading}
+              onClick={() => setPage((previous) => previous + 1)}
+              className={paginationButtonClassName}
+            >
+              Next
+            </button>
+          </div>
+        </div>
       </div>
 
       {selectedEnquiryId && (
-        <div className="fixed inset-0 z-50 overflow-hidden flex justify-end">
+        <div className="fixed inset-0 z-50 overflow-hidden">
           <div
-            className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity"
-            onClick={() => setSelectedEnquiryId(null)}
+            onClick={closeDrawer}
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity duration-300"
           />
 
-          <div
-            className={`relative w-full max-w-2xl shadow-2xl flex flex-col h-full border-l overflow-y-auto ${
-              theme === 'dark' ? 'bg-slate-900 border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900'
-            }`}
-          >
-            {isLoadingDetail || !selectedEnquiryDetail ? (
-              <div className="flex-1 flex items-center justify-center p-12">
-                <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
-              </div>
-            ) : (
-              <>
-                <div
-                  className={`p-4 border-b flex items-center justify-between sticky top-0 z-10 ${
-                    theme === 'dark' ? 'bg-slate-900/95 border-slate-800' : 'bg-white/95 border-slate-200'
+          <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
+            <div
+              className={`w-screen max-w-md sm:max-w-lg md:max-w-xl flex flex-col border-l shadow-2xl ${theme === 'dark'
+                ? 'bg-slate-900 border-slate-800 text-slate-100'
+                : 'bg-white border-slate-200 text-slate-900'
+                }`}
+            >
+              <div
+                className={`p-4 sm:p-5 border-b flex items-center justify-between shrink-0 ${theme === 'dark' ? 'border-slate-800 bg-slate-900/90' : 'border-slate-200 bg-slate-50/90'
                   }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-[4px] bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
-                      #{selectedEnquiryDetail.reference}
-                    </span>
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-[4px] border ${
-                        getSourceBadge(selectedEnquiryDetail.source).className
-                      }`}
-                    >
-                      {getSourceBadge(selectedEnquiryDetail.source).label}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setDeleteTargetEnquiry(selectedEnquiryDetail)}
-                      className="p-1.5 rounded-[4px] text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors"
-                      title="Delete this record"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedEnquiryId(null)}
-                      className="p-1.5 rounded-[4px] text-slate-500 hover:text-slate-800 dark:hover:text-white"
-                      title="Close drawer"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
-                  </div>
+              >
+                <div>
+                  <h3 className="font-bold text-base sm:text-lg text-slate-900 dark:text-white mt-1">
+                    Booking Enquiry Details
+                  </h3>
+                  {selectedEnquiryDetail && (
+                    <p className="text-xs text-slate-400">
+                      Logged on {formatDateTime(selectedEnquiryDetail.createdAt)}
+                    </p>
+                  )}
                 </div>
 
-                <div className="p-5 space-y-5 flex-1">
-                  <div className="p-4 rounded-[4px] border space-y-3 bg-slate-50/70 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
-                      <div className="flex items-center gap-2">
-                        <User className="w-4 h-4 text-blue-600" />
-                        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                          Customer Information
-                        </h4>
-                      </div>
-                      <span className="text-[11px] text-slate-400">
-                        {new Date(selectedEnquiryDetail.createdAt).toLocaleString('en-IN', {
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </span>
-                    </div>
+                <button
+                  type="button"
+                  onClick={closeDrawer}
+                  className="p-2 rounded-[4px] text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  title="Close right sidebar"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Primary Contact</span>
-                        <span className="font-bold text-sm text-slate-900 dark:text-white block mt-0.5">
-                          {selectedEnquiryDetail.customerName}
-                        </span>
-                      </div>
-
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Phone Number</span>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">
-                            {selectedEnquiryDetail.phoneCountryCode} {selectedEnquiryDetail.phone}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopy(`${selectedEnquiryDetail.phoneCountryCode}${selectedEnquiryDetail.phone}`)}
-                            className="p-1 hover:text-blue-600 transition-colors"
-                            title="Copy Phone"
-                          >
-                            {copiedText === `${selectedEnquiryDetail.phoneCountryCode}${selectedEnquiryDetail.phone}` ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-600" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5 text-slate-400" />
-                            )}
-                          </button>
-                          <a
-                            href={`tel:${selectedEnquiryDetail.phoneCountryCode}${selectedEnquiryDetail.phone}`}
-                            className="p-1 hover:text-blue-600 transition-colors"
-                            title="Call customer"
-                          >
-                            <Phone className="w-3.5 h-3.5 text-blue-600" />
-                          </a>
+              {isLoadingDetail || !selectedEnquiryDetail ? (
+                <div className="flex-1 flex items-center justify-center p-12">
+                  <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+                </div>
+              ) : (
+                <>
+                  <div className="flex-1 p-5 overflow-y-auto space-y-5">
+                    <DrawerSection icon={<User className="w-4 h-4 text-blue-600" />} title="Guest Information">
+                      <div className="flex items-center gap-3">
+                        <div className="w-12 h-12 rounded-full bg-blue-600 text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-xs">
+                          {guestInitials(selectedEnquiryDetail.customerName)}
                         </div>
-                      </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate">
+                            {selectedEnquiryDetail.customerName}
+                          </div>
+                          {selectedEnquiryDetail.customerEmail && (
+                            <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5 flex-wrap">
+                              <span className="flex items-center gap-1">
+                                <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                <a
+                                  href={`mailto:${selectedEnquiryDetail.customerEmail}`}
+                                  className="text-blue-600 dark:text-blue-400 hover:underline truncate"
+                                >
+                                  {selectedEnquiryDetail.customerEmail}
+                                </a>
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => void handleCopyEmail(selectedEnquiryDetail.customerEmail ?? '')}
+                                className="text-[11px] font-semibold text-slate-400 hover:text-blue-600 flex items-center gap-0.5 cursor-pointer"
+                                title="Copy email"
+                              >
+                                {copiedEmail ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                                <span>{copiedEmail ? 'Copied' : 'Copy'}</span>
+                              </button>
+                            </div>
+                          )}
 
-                      {selectedEnquiryDetail.customerEmail && (
-                        <div>
-                          <span className="text-slate-400 block text-[11px]">Email Address</span>
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-                              {selectedEnquiryDetail.customerEmail}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleCopy(selectedEnquiryDetail.customerEmail || '')}
-                              className="p-1 hover:text-blue-600 transition-colors"
-                              title="Copy Email"
-                            >
-                              {copiedText === selectedEnquiryDetail.customerEmail ? (
-                                <Check className="w-3.5 h-3.5 text-emerald-600" />
-                              ) : (
-                                <Copy className="w-3.5 h-3.5 text-slate-400" />
-                              )}
-                            </button>
+                          <div className="flex items-center gap-1 text-xs text-slate-500 mt-1">
+                            <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                             <a
-                              href={`mailto:${selectedEnquiryDetail.customerEmail}`}
-                              className="p-1 hover:text-blue-600 transition-colors"
-                              title="Email customer"
+                              href={`tel:${selectedEnquiryDetail.phoneCountryCode}${selectedEnquiryDetail.phone}`}
+                              className="hover:underline"
                             >
-                              <Mail className="w-3.5 h-3.5 text-blue-600" />
+                              {selectedEnquiryDetail.phoneCountryCode} {selectedEnquiryDetail.phone}
                             </a>
                           </div>
                         </div>
-                      )}
+                      </div>
 
-                      {selectedEnquiryDetail.customerUserId && (
+                      {selectedEnquiryDetail.message && (
+                        <div className="mt-2 p-3 rounded-[4px] bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 text-xs text-amber-900 dark:text-amber-200 leading-relaxed whitespace-pre-line">
+                          <span className="font-semibold block text-[11px] uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-0.5">
+                            Guest Special Requests / Notes:
+                          </span>
+                          &quot;{selectedEnquiryDetail.message}&quot;
+                        </div>
+                      )}
+                    </DrawerSection>
+
+                    <DrawerSection
+                      icon={<Compass className="w-4 h-4 text-blue-600" />}
+                      title="Requested Package"
+                      action={
+                        selectedEnquiryDetail.destinationName && (
+                          <span
+                            className={`text-xs font-semibold px-2 py-0.5 rounded-[4px] border ${getDestinationBadgeStyle(
+                              selectedEnquiryDetail.destinationName
+                            )}`}
+                          >
+                            {selectedEnquiryDetail.destinationName}
+                          </span>
+                        )
+                      }
+                    >
+                      <div>
+                        <h4 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-snug">
+                          {packageLabel(selectedEnquiryDetail)}
+                        </h4>
+                        <div className="grid grid-cols-2 gap-2 mt-2 text-xs">
+                          <div className={drawerCardClassName}>
+                            <span className={drawerLabelClassName}>Travel Date</span>
+                            <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1 mt-0.5">
+                              <Calendar className="w-3.5 h-3.5 text-blue-500" />
+                              {selectedEnquiryDetail.travelDate || 'Flexible'}
+                            </span>
+                          </div>
+                          <div className={drawerCardClassName}>
+                            <span className={drawerLabelClassName}>Party Size</span>
+                            <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1 mt-0.5">
+                              <User className="w-3.5 h-3.5 text-blue-500" />
+                              {selectedEnquiryDetail.travellers} Pers.
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </DrawerSection>
+
+                    <DrawerSection
+                      icon={<DollarSign className="w-4 h-4 text-emerald-600" />}
+                      title="Price & Margin Breakdown"
+                      action={
+                        <button
+                          type="button"
+                          onClick={() => setPricingEnquiry(selectedEnquiryDetail)}
+                          className={textActionClassName}
+                        >
+                          <Calculator className="w-3.5 h-3.5" />
+                          <span>Adjust Calculator</span>
+                        </button>
+                      }
+                    >
+                      <div className="flex items-baseline justify-between p-3 rounded-[4px] bg-blue-50/80 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800">
                         <div>
-                          <span className="text-slate-400 block text-[11px]">Account Type</span>
-                          <span className="font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5 flex items-center gap-1">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Registered Customer
+                          <span className="text-xs text-blue-800 dark:text-blue-300 font-semibold block">
+                            Final Quoted Selling Price
+                          </span>
+                          <span className="text-2xl font-bold text-blue-700 dark:text-blue-300">
+                            {formatOptionalInr(selectedEnquiryDetail.finalPricePaise ?? selectedEnquiryDetail.estimatePaise)}
                           </span>
                         </div>
-                      )}
-                    </div>
-
-                    {selectedEnquiryDetail.message && (
-                      <div className="pt-2 border-t border-slate-200 dark:border-slate-700 text-xs">
-                        <span className="text-slate-400 block text-[11px] font-semibold uppercase tracking-wider mb-1">
-                          Message / Customer Notes:
-                        </span>
-                        <p className="p-2.5 rounded-[4px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 leading-relaxed italic whitespace-pre-line">
-                          &ldquo;{selectedEnquiryDetail.message}&rdquo;
-                        </p>
-                      </div>
-                    )}
-
-                    {selectedEnquiryDetail.pagePath && (
-                      <div className="text-[11px] text-slate-400 flex items-center gap-1">
-                        <Compass className="w-3.5 h-3.5 text-slate-500" />
-                        <span>Source URL: {selectedEnquiryDetail.pagePath}</span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="p-4 rounded-[4px] border space-y-3 bg-slate-50/70 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
-                      <div className="flex items-center gap-2">
-                        <Compass className="w-4 h-4 text-blue-600" />
-                        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                          Status Workflow Transitions
-                        </h4>
-                      </div>
-                      <span
-                        className={`text-xs font-semibold px-2 py-0.5 rounded-[4px] border ${
-                          getEnquiryStatusBadge(selectedEnquiryDetail.status).className
-                        }`}
-                      >
-                        Current: {getEnquiryStatusBadge(selectedEnquiryDetail.status).label}
-                      </span>
-                    </div>
-
-                    {selectedEnquiryDetail.allowedTransitions.length === 0 ? (
-                      <p className="text-xs text-slate-400 italic">
-                        This enquiry is in a terminal status ({selectedEnquiryDetail.status}). No further transitions allowed.
-                      </p>
-                    ) : (
-                      <div className="space-y-2">
-                        <span className="text-[11px] font-semibold text-slate-500 block">
-                          Permitted Next Steps:
-                        </span>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          {selectedEnquiryDetail.allowedTransitions.map((nextStatus) => {
-                            const isCancel = nextStatus === 'cancelled';
-                            const isConfirm = nextStatus === 'confirmed';
-                            const isComplete = nextStatus === 'completed';
-
-                            return (
-                              <button
-                                key={nextStatus}
-                                type="button"
-                                disabled={updateStatusMutation.isPending}
-                                onClick={() => handleStatusTransition(nextStatus)}
-                                className={`px-3 py-1.5 rounded-[4px] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                                  isCancel
-                                    ? 'bg-rose-50 text-rose-700 border border-rose-300 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300'
-                                    : isConfirm
-                                    ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                                    : isComplete
-                                    ? 'bg-blue-600 text-white hover:bg-blue-700'
-                                    : 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 hover:opacity-90'
-                                }`}
-                              >
-                                {isCancel ? (
-                                  <XCircle className="w-3.5 h-3.5" />
-                                ) : isConfirm ? (
-                                  <CheckCircle2 className="w-3.5 h-3.5" />
-                                ) : (
-                                  <ArrowRight className="w-3.5 h-3.5" />
-                                )}
-                                <span>Move to {getEnquiryStatusBadge(nextStatus).label}</span>
-                              </button>
-                            );
-                          })}
+                        <div className="text-right">
+                          <span className="text-xs text-emerald-800 dark:text-emerald-300 font-semibold block">
+                            Agency Net Margin
+                          </span>
+                          <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
+                            {selectedEnquiryDetail.agencyMarginPaise === null
+                              ? '—'
+                              : formatSignedInr(selectedEnquiryDetail.agencyMarginPaise)}
+                          </span>
                         </div>
                       </div>
-                    )}
 
-                    {selectedEnquiryDetail.cancelReason && (
-                      <div className="p-2.5 rounded-[4px] bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-xs text-rose-800 dark:text-rose-300">
-                        <span className="font-bold block">Cancellation Reason:</span>
-                        <span>{selectedEnquiryDetail.cancelReason}</span>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        <div className={drawerCardClassName}>
+                          <span className="text-slate-400 block text-[10px]">Vendor Base Payout</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">
+                            {formatOptionalInr(selectedEnquiryDetail.baseCostPaise)}
+                          </span>
+                        </div>
+                        <div className={drawerCardClassName}>
+                          <span className="text-slate-400 block text-[10px]">Agency Markup</span>
+                          <span className="font-semibold text-blue-600 dark:text-blue-400">
+                            {formatOptionalPercent(selectedEnquiryDetail.markupPercent)}
+                          </span>
+                        </div>
+                        <div className={drawerCardClassName}>
+                          <span className="text-slate-400 block text-[10px]">Taxes / GST</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">
+                            {formatOptionalPercent(selectedEnquiryDetail.taxPercent)}
+                          </span>
+                        </div>
+                        <div className={drawerCardClassName}>
+                          <span className="text-slate-400 block text-[10px]">Discount</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">
+                            {formatInr(appliedDiscountPaise(selectedEnquiryDetail))}
+                          </span>
+                        </div>
                       </div>
-                    )}
-                  </div>
+                    </DrawerSection>
 
-                  <div className="p-4 rounded-[4px] border space-y-3 bg-slate-50/70 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
-                      <div className="flex items-center gap-2">
-                        <DollarSign className="w-4 h-4 text-emerald-600" />
-                        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                          Price &amp; Margin Breakdown
-                        </h4>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => openPricingModal(selectedEnquiryDetail)}
-                        className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
-                      >
-                        <Calculator className="w-3.5 h-3.5" />
-                        <span>Adjust Calculator</span>
-                      </button>
-                    </div>
-
-                    <div className="flex items-baseline justify-between p-3 rounded-[4px] bg-blue-50/80 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800">
-                      <div>
-                        <span className="text-xs text-blue-800 dark:text-blue-300 font-semibold block">
-                          Final Quoted Selling Price
-                        </span>
-                        <span className="text-2xl font-bold text-blue-700 dark:text-blue-300">
-                          ₹{((selectedEnquiryDetail.finalPricePaise ?? selectedEnquiryDetail.estimatePaise ?? 0) / 100).toLocaleString('en-IN')}
-                        </span>
-                      </div>
-                      <div className="text-right">
-                        <span className="text-xs text-emerald-800 dark:text-emerald-300 font-semibold block">
-                          Agency Net Margin
-                        </span>
-                        <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
-                          +₹{((selectedEnquiryDetail.agencyMarginPaise ?? 0) / 100).toLocaleString('en-IN')}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                      <div className="p-2 rounded-[4px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                        <span className="text-slate-400 block text-[10px]">Vendor Base Payout</span>
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">
-                          ₹{((selectedEnquiryDetail.baseCostPaise ?? 0) / 100).toLocaleString('en-IN')}
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-[4px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                        <span className="text-slate-400 block text-[10px]">Agency Markup</span>
-                        <span className="font-semibold text-blue-600 dark:text-blue-400">
-                          {selectedEnquiryDetail.markupPercent ?? 15}%
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-[4px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                        <span className="text-slate-400 block text-[10px]">Taxes / GST</span>
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">
-                          {selectedEnquiryDetail.taxPercent ?? 5}%
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-[4px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                        <span className="text-slate-400 block text-[10px]">Total Discount</span>
-                        <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                          ₹{(selectedEnquiryDetail.discountPaise / 100).toLocaleString('en-IN')}
-                        </span>
-                      </div>
-                    </div>
-
-                    {(selectedEnquiryDetail.couponDiscountPaise > 0 || selectedEnquiryDetail.loyaltyPointsReserved > 0) && (
-                      <div className="p-2.5 rounded-[4px] bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs space-y-1">
-                        <span className="font-bold text-amber-900 dark:text-amber-200 block text-[11px] uppercase tracking-wider">
-                          Redeemed Incentives:
-                        </span>
-                        {selectedEnquiryDetail.couponDiscountPaise > 0 && (
-                          <div className="flex items-center justify-between text-amber-800 dark:text-amber-300">
-                            <span className="flex items-center gap-1">
-                              <Tag className="w-3.5 h-3.5" />
-                              <span>Coupon ({selectedEnquiryDetail.couponRedemption?.code || 'Applied'}):</span>
-                            </span>
-                            <span className="font-bold">-₹{(selectedEnquiryDetail.couponDiscountPaise / 100).toLocaleString('en-IN')}</span>
-                          </div>
-                        )}
-                        {selectedEnquiryDetail.loyaltyPointsReserved > 0 && (
-                          <div className="flex items-center justify-between text-amber-800 dark:text-amber-300">
-                            <span className="flex items-center gap-1">
-                              <Sparkles className="w-3.5 h-3.5" />
-                              <span>Loyalty Points ({selectedEnquiryDetail.loyaltyPointsReserved} pts):</span>
-                            </span>
-                            <span className="font-bold">-₹{(selectedEnquiryDetail.loyaltyDiscountPaise / 100).toLocaleString('en-IN')}</span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="p-4 rounded-[4px] border space-y-3 bg-slate-50/70 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 text-xs">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
-                      <div className="flex items-center gap-2">
-                        <Building2 className="w-4 h-4 text-blue-600" />
-                        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                          Trip Details &amp; Vendor Assignment
-                        </h4>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={updateTripDetailsMutation.isPending}
-                        onClick={handleSaveTripDetails}
-                        className="px-2.5 py-1 rounded-[4px] bg-blue-600 text-white font-semibold hover:bg-blue-700 text-xs disabled:opacity-50"
-                      >
-                        {updateTripDetailsMutation.isPending ? 'Saving...' : 'Save Trip Details'}
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                          Hotel / Stay Category
-                        </label>
-                        <input
-                          type="text"
-                          value={tripForm.hotelCategory}
-                          onChange={(e) => setTripForm({ ...tripForm, hotelCategory: e.target.value })}
-                          placeholder="e.g. 4-Star Luxury Resort"
-                          className="w-full px-2.5 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                          Meal Plan
-                        </label>
-                        <input
-                          type="text"
-                          value={tripForm.mealPlan}
-                          onChange={(e) => setTripForm({ ...tripForm, mealPlan: e.target.value })}
-                          placeholder="e.g. MAP (Breakfast & Dinner)"
-                          className="w-full px-2.5 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                          Pickup Point / Transfers
-                        </label>
-                        <input
-                          type="text"
-                          value={tripForm.pickupPoint}
-                          onChange={(e) => setTripForm({ ...tripForm, pickupPoint: e.target.value })}
-                          placeholder="e.g. Airport Arrival Terminal"
-                          className="w-full px-2.5 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                        />
-                      </div>
-
+                    <DrawerSection
+                      icon={<Building2 className="w-4 h-4 text-blue-600" />}
+                      title="Vendor Partner Dispatch"
+                      className="text-xs"
+                    >
                       <div>
                         <div className="flex items-center justify-between mb-1">
                           <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
@@ -1367,7 +1270,7 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
                       </div>
 
                       {selectedEnquiryDetail?.assignedVendorId && (
-                        <div className="sm:col-span-2 p-3 rounded-[4px] bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                        <div className="p-3 rounded-[4px] bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
                           <div className="flex items-center justify-between">
                             <span className="text-[11px] font-semibold text-slate-500">
                               Vendor Lead Status:
@@ -1441,7 +1344,7 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
                       )}
 
                       {selectedEnquiryDetail?.status === 'completed' && selectedEnquiryDetail?.assignedVendorId && (
-                        <div className="sm:col-span-2 p-3 rounded-[4px] bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 space-y-2">
+                        <div className="p-3 rounded-[4px] bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 space-y-2">
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
                               <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
@@ -1487,331 +1390,191 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
                           </div>
                         </div>
                       )}
-                    </div>
-                  </div>
+                    </DrawerSection>
 
-                  <BookingPaymentsSection enquiryId={selectedEnquiryDetail.id} />
-
-                  <div className="p-4 rounded-[4px] border space-y-3 bg-slate-50/70 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 text-xs">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
-                      <div className="flex items-center gap-2">
-                        <Clock className="w-4 h-4 text-blue-600" />
-                        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                          Audit Trail &amp; Status Timeline
-                        </h4>
+                    <DrawerSection icon={<Tag className="w-4 h-4 text-blue-600" />} title="Booking Status Lifecycle">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {ENQUIRY_STATUSES.map((status) => {
+                          const isCurrent = selectedEnquiryDetail.status === status;
+                          const isAllowed = selectedEnquiryDetail.allowedTransitions.includes(status);
+                          return (
+                            <button
+                              key={status}
+                              type="button"
+                              disabled={isCurrent || !isAllowed || updateStatusMutation.isPending}
+                              onClick={() => void handleStatusTransition(status)}
+                              title={isCurrent || isAllowed ? undefined : 'Not allowed from the current status'}
+                              className={`px-3 py-1.5 rounded-[4px] text-xs font-semibold border transition-colors ${isCurrent
+                                ? lifecycleActiveClassName(status)
+                                : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent'
+                                }`}
+                            >
+                              {getEnquiryStatusBadge(status).label}
+                            </button>
+                          );
+                        })}
                       </div>
-                      <span className="text-[11px] text-slate-400 font-semibold">
-                        {selectedEnquiryDetail.statusHistory?.length || 0} entries
-                      </span>
-                    </div>
 
-                    <div className="space-y-2">
-                      {selectedEnquiryDetail.statusHistory?.map((h) => (
-                        <div
-                          key={h.id}
-                          className="p-2.5 rounded-[4px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-start justify-between gap-2"
-                        >
-                          <div>
-                            <div className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                              <span>{h.fromStatus ? getEnquiryStatusBadge(h.fromStatus).label : 'Submitted'}</span>
-                              <ArrowRight className="w-3 h-3 text-slate-400" />
-                              <span className="text-blue-600 dark:text-blue-400 font-bold">
-                                {getEnquiryStatusBadge(h.toStatus).label}
-                              </span>
-                            </div>
-                            {h.note && (
-                              <p className="text-[11px] text-slate-500 mt-0.5">{h.note}</p>
-                            )}
-                            <span className="text-[10px] text-slate-400 block mt-0.5">
-                              Actor: {h.actorType}
-                            </span>
-                          </div>
-                          <span className="text-[10px] text-slate-400 shrink-0">
-                            {new Date(h.createdAt).toLocaleString('en-IN', {
-                              day: 'numeric',
-                              month: 'short',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
+                      {selectedEnquiryDetail.cancelReason && (
+                        <div className="p-3 rounded-[4px] bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/80 text-xs text-rose-900 dark:text-rose-200 leading-relaxed">
+                          <span className="font-semibold block text-[11px] uppercase tracking-wider text-rose-700 dark:text-rose-400 mb-0.5">
+                            Cancellation Reason:
                           </span>
+                          {selectedEnquiryDetail.cancelReason}
                         </div>
-                      ))}
-                    </div>
+                      )}
+                    </DrawerSection>
+
+                    <DrawerSection
+                      icon={<MapPin className="w-4 h-4 text-blue-600" />}
+                      title="Trip Details"
+                      action={
+                        <button
+                          type="button"
+                          disabled={updateTripDetailsMutation.isPending}
+                          onClick={handleSaveTripDetails}
+                          className={textActionClassName}
+                        >
+                          {updateTripDetailsMutation.isPending ? 'Saving...' : 'Save Trip Details'}
+                        </button>
+                      }
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        <div>
+                          <label className={`${drawerLabelClassName} mb-1`}>Hotel / Stay Category</label>
+                          <input
+                            type="text"
+                            value={tripForm.hotelCategory}
+                            onChange={(e) => setTripForm({ ...tripForm, hotelCategory: e.target.value })}
+                            placeholder="e.g. 4-Star Luxury Resort"
+                            className={drawerInputClassName}
+                          />
+                        </div>
+                        <div>
+                          <label className={`${drawerLabelClassName} mb-1`}>Meal Plan</label>
+                          <input
+                            type="text"
+                            value={tripForm.mealPlan}
+                            onChange={(e) => setTripForm({ ...tripForm, mealPlan: e.target.value })}
+                            placeholder="e.g. MAP (Breakfast & Dinner)"
+                            className={drawerInputClassName}
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className={`${drawerLabelClassName} mb-1`}>Pickup Point / Transfers</label>
+                          <input
+                            type="text"
+                            value={tripForm.pickupPoint}
+                            onChange={(e) => setTripForm({ ...tripForm, pickupPoint: e.target.value })}
+                            placeholder="e.g. Airport Arrival Terminal"
+                            className={drawerInputClassName}
+                          />
+                        </div>
+                      </div>
+                    </DrawerSection>
+
+                    <BookingPaymentsSection enquiryId={selectedEnquiryDetail.id} />
+
+                    <DrawerSection
+                      icon={<FileText className="w-4 h-4 text-blue-600" />}
+                      title="Internal Admin Notes"
+                      action={
+                        <button
+                          type="button"
+                          disabled={updateTripDetailsMutation.isPending}
+                          onClick={handleSaveAdminNotes}
+                          className={textActionClassName}
+                        >
+                          {updateTripDetailsMutation.isPending ? 'Saving...' : 'Save Notes'}
+                        </button>
+                      }
+                    >
+                      <textarea
+                        rows={3}
+                        value={adminNotesText}
+                        onChange={(e) => setAdminNotesText(e.target.value)}
+                        placeholder="Add private staff notes, customer preferences, or call follow-ups..."
+                        className={`${drawerInputClassName} resize-none`}
+                      />
+                    </DrawerSection>
                   </div>
 
-                  <div className="p-4 rounded-[4px] border space-y-3 bg-slate-50/70 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 text-xs">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
-                      <div className="flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-blue-600" />
-                        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                          Internal Admin Notes
-                        </h4>
-                      </div>
+                  <div
+                    className={`p-4 border-t flex items-center justify-between shrink-0 ${theme === 'dark' ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-slate-50'
+                      }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      {selectedEnquiryDetail.customerEmail && (
+                        <a
+                          href={`mailto:${selectedEnquiryDetail.customerEmail}?subject=${encodeURIComponent(
+                            `Regarding Your KrikoTrip Tour Enquiry: ${packageLabel(selectedEnquiryDetail)}`
+                          )}`}
+                          className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-[4px] border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                        >
+                          <Mail className="w-3.5 h-3.5" />
+                          <span>Email Guest</span>
+                        </a>
+                      )}
+
                       <button
                         type="button"
-                        disabled={updateTripDetailsMutation.isPending}
-                        onClick={handleSaveAdminNotes}
-                        className="px-2.5 py-1 rounded-[4px] bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 font-semibold text-xs disabled:opacity-50"
+                        onClick={() => setDeleteTargetEnquiry(selectedEnquiryDetail)}
+                        className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-[4px] border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                        title="Delete Enquiry"
                       >
-                        {updateTripDetailsMutation.isPending ? 'Saving...' : 'Save Notes'}
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete</span>
                       </button>
                     </div>
 
-                    <textarea
-                      rows={3}
-                      value={adminNotesText}
-                      onChange={(e) => setAdminNotesText(e.target.value)}
-                      placeholder="Add private staff notes, customer preferences, or call follow-ups..."
-                      className="w-full p-2.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none resize-none"
-                    />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={
+                          !selectedEnquiryDetail.allowedTransitions.includes('confirmed') || updateStatusMutation.isPending
+                        }
+                        onClick={() => void handleStatusTransition('confirmed')}
+                        title={
+                          selectedEnquiryDetail.allowedTransitions.includes('confirmed')
+                            ? undefined
+                            : 'This booking cannot be confirmed from its current status'
+                        }
+                        className="flex items-center gap-1 px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-[4px] shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-emerald-600"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Confirm Booking</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={closeDrawer}
+                        className="px-4 py-2 text-xs font-semibold rounded-[4px] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        Close
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      {pricingEnquiry && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs transition-opacity"
-            onClick={() => setPricingEnquiry(null)}
-          />
-
-          <div
-            className={`relative w-full max-w-xl rounded-[4px] shadow-2xl p-5 border space-y-4 ${
-              theme === 'dark' ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
-            }`}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <Calculator className="w-5 h-5 text-emerald-600" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Pricing &amp; Profit Margin Formula
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPricingEnquiry(null)}
-                className="text-slate-400 hover:text-slate-700 dark:hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSavePricing} className="space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Vendor Base Cost (₹)
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    value={baseCost}
-                    onChange={(e) => setBaseCost(Math.max(0, parseFloat(e.target.value) || 0))}
-                    className="w-full px-3 py-2 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
-                  />
-                  <span className="text-[10px] text-slate-400 mt-0.5 block">Net vendor payout obligation</span>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Agency Markup (%)
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    max="500"
-                    value={markupPercent}
-                    onChange={(e) => setMarkupPercent(Math.max(0, parseFloat(e.target.value) || 0))}
-                    className="w-full px-3 py-2 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
-                  />
-                  <span className="text-[10px] text-slate-400 mt-0.5 block">Agency profit multiplier</span>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Taxes / GST (%)
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    max="100"
-                    value={taxPercent}
-                    onChange={(e) => setTaxPercent(Math.max(0, parseFloat(e.target.value) || 0))}
-                    className="w-full px-3 py-2 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
-                  />
-                  <span className="text-[10px] text-slate-400 mt-0.5 block">Standard GST rate on subtotal</span>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Discount Deduction (₹)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={discountAmount}
-                    onChange={(e) => setDiscountAmount(Math.max(0, parseFloat(e.target.value) || 0))}
-                    className="w-full px-3 py-2 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
-                  />
-                  <span className="text-[10px] text-slate-400 mt-0.5 block">
-                    {pricingEnquiry && pricingEnquiry.couponDiscountPaise + pricingEnquiry.loyaltyDiscountPaise > 0
-                      ? `At least ${formatInr(pricingEnquiry.couponDiscountPaise + pricingEnquiry.loyaltyDiscountPaise)} (customer's coupon + loyalty savings)`
-                      : 'Optional extra discount'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-[4px] bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                  Formula Breakdown Preview
-                </span>
-
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Subtotal (Base + Markup):</span>
-                  <span className="font-semibold text-slate-900 dark:text-white">
-                    ₹{(liveQuote.subtotalPaise / 100).toLocaleString('en-IN')}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Taxes ({taxPercent}%):</span>
-                  <span className="font-semibold text-slate-900 dark:text-white">
-                    +₹{(liveQuote.taxPaise / 100).toLocaleString('en-IN')}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Discount:</span>
-                  <span className="font-semibold text-rose-600 dark:text-rose-400">
-                    -₹{(liveQuote.discountPaise / 100).toLocaleString('en-IN')}
-                  </span>
-                </div>
-
-                <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between text-sm font-bold">
-                  <span className="text-blue-700 dark:text-blue-400">Final Quoted Price:</span>
-                  <span className="text-xl text-blue-700 dark:text-blue-400">
-                    ₹{(liveQuote.finalPricePaise / 100).toLocaleString('en-IN')}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                  <span>Net Agency Margin:</span>
-                  <span>+₹{(liveQuote.agencyMarginPaise / 100).toLocaleString('en-IN')}</span>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setPricingEnquiry(null)}
-                  className="px-4 py-2 rounded-[4px] border border-slate-300 dark:border-slate-700 font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={updatePricingMutation.isPending}
-                  className="px-4 py-2 rounded-[4px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-colors disabled:opacity-50"
-                >
-                  {updatePricingMutation.isPending ? 'Saving...' : 'Save & Update Quote'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {cancelModalEnquiryId && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs transition-opacity"
-            onClick={() => setCancelModalEnquiryId(null)}
-          />
-
-          <div
-            className={`relative w-full max-w-md rounded-[4px] shadow-2xl p-5 border space-y-4 ${
-              theme === 'dark' ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
-            }`}
-          >
-            <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <XCircle className="w-5 h-5 text-rose-600" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Cancel Booking Enquiry
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCancelModalEnquiryId(null)}
-                className="text-slate-400 hover:text-slate-700 dark:hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <p className="text-xs text-slate-600 dark:text-slate-300">
-              Cancelling this enquiry will automatically release any reserved coupons and loyalty points back to the customer. A valid cancellation reason is required.
-            </p>
-
-            {cancelError && (
-              <div className="p-2.5 rounded-[4px] bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs font-semibold">
-                {cancelError}
-              </div>
-            )}
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                Cancellation Reason *
-              </label>
-              <textarea
-                rows={3}
-                required
-                value={cancelReason}
-                onChange={(e) => setCancelReason(e.target.value)}
-                placeholder="e.g. Customer decided on alternate destination, pricing non-alignment, etc."
-                className="w-full p-2.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs outline-none"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setCancelModalEnquiryId(null)}
-                className="px-3.5 py-1.5 rounded-[4px] border border-slate-300 dark:border-slate-700 font-semibold text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-              >
-                Go Back
-              </button>
-              <button
-                type="button"
-                disabled={updateStatusMutation.isPending}
-                onClick={handleConfirmCancellation}
-                className="px-3.5 py-1.5 rounded-[4px] bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs disabled:opacity-50"
-              >
-                {updateStatusMutation.isPending ? 'Processing...' : 'Confirm Cancellation'}
-              </button>
+                </>
+              )}
             </div>
           </div>
         </div>
       )}
 
-      {deleteTargetEnquiry && (
-        <DeleteConfirmModal
-          isOpen={Boolean(deleteTargetEnquiry)}
-          onClose={() => setDeleteTargetEnquiry(null)}
-          onConfirm={handleDeleteEnquiry}
-          title="Delete Enquiry Record"
-          itemName={`#${deleteTargetEnquiry.reference} (${deleteTargetEnquiry.customerName})`}
-          itemType="Booking Enquiry"
-          warningMessage="Are you sure you want to delete this enquiry record? It will be permanently removed from the active registry."
-        />
-      )}
+      {pricingEnquiry && <PricingModal enquiry={pricingEnquiry} onClose={() => setPricingEnquiry(null)} />}
+
+      {cancelEnquiryId && <CancelEnquiryModal enquiryId={cancelEnquiryId} onClose={() => setCancelEnquiryId(null)} />}
+
+      <DeleteConfirmModal
+        isOpen={Boolean(deleteTargetEnquiry)}
+        onClose={() => setDeleteTargetEnquiry(null)}
+        onConfirm={() => void handleDeleteEnquiry()}
+        itemType="Booking Enquiry"
+        itemName={
+          deleteTargetEnquiry ? `${deleteTargetEnquiry.customerName} (${packageLabel(deleteTargetEnquiry)})` : undefined
+        }
+        warningMessage="This enquiry record, customer contact notes, vendor quotes, and markup computations will be permanently deleted."
+      />
     </div>
   );
 };

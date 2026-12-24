@@ -23,7 +23,11 @@ interface PaymentEntryActionsProps {
 type ReasonAction = 'reject' | 'void';
 
 const actionButtonClassName =
-  'px-2 py-1 rounded-[4px] text-[11px] font-semibold flex items-center gap-1 disabled:opacity-50 cursor-pointer';
+  'px-2.5 py-1 rounded-[4px] text-xs font-semibold border flex items-center gap-1 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
+const outlineButtonClassName =
+  'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800';
+const dangerOutlineButtonClassName =
+  'border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40';
 
 export const PaymentEntryActions: React.FC<PaymentEntryActionsProps> = ({ entry, onEdit }) => {
   const remainingMs = useRemainingTime(entry.editableUntil, entry.canEdit);
@@ -72,7 +76,7 @@ export const PaymentEntryActions: React.FC<PaymentEntryActionsProps> = ({ entry,
     <div className="flex items-center gap-1.5 flex-wrap">
       {isEditable && (
         <>
-          <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 whitespace-nowrap">
+          <span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 whitespace-nowrap">
             Editable for {formatCountdown(remainingMs)}
           </span>
           {onEdit && (
@@ -80,9 +84,9 @@ export const PaymentEntryActions: React.FC<PaymentEntryActionsProps> = ({ entry,
               type="button"
               disabled={isBusy}
               onClick={() => onEdit(entry)}
-              className={`${actionButtonClassName} border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200`}
+              className={`${actionButtonClassName} ${outlineButtonClassName}`}
             >
-              <Pencil className="w-3 h-3" />
+              <Pencil className="w-3.5 h-3.5" />
               Edit
             </button>
           )}
@@ -90,9 +94,9 @@ export const PaymentEntryActions: React.FC<PaymentEntryActionsProps> = ({ entry,
             type="button"
             disabled={isBusy}
             onClick={() => setIsDeleteOpen(true)}
-            className={`${actionButtonClassName} border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400`}
+            className={`${actionButtonClassName} ${dangerOutlineButtonClassName}`}
           >
-            <Trash2 className="w-3 h-3" />
+            <Trash2 className="w-3.5 h-3.5" />
             Delete
           </button>
         </>
@@ -106,18 +110,18 @@ export const PaymentEntryActions: React.FC<PaymentEntryActionsProps> = ({ entry,
             onClick={() =>
               runAction(() => confirmMutation.mutateAsync(entry.id), `${entry.receiptNumber} confirmed`)
             }
-            className={`${actionButtonClassName} bg-emerald-600 hover:bg-emerald-700 text-white`}
+            className={`${actionButtonClassName} bg-emerald-600 border-emerald-600 hover:bg-emerald-700 text-white`}
           >
-            <Check className="w-3 h-3" />
+            <Check className="w-3.5 h-3.5" />
             Confirm
           </button>
           <button
             type="button"
             disabled={isBusy}
             onClick={() => setReasonAction('reject')}
-            className={`${actionButtonClassName} bg-rose-600 hover:bg-rose-700 text-white`}
+            className={`${actionButtonClassName} ${dangerOutlineButtonClassName}`}
           >
-            <X className="w-3 h-3" />
+            <X className="w-3.5 h-3.5" />
             Reject
           </button>
         </>
@@ -128,10 +132,10 @@ export const PaymentEntryActions: React.FC<PaymentEntryActionsProps> = ({ entry,
           type="button"
           disabled={isBusy}
           onClick={() => setReasonAction('void')}
-          className={`${actionButtonClassName} border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300`}
+          className={`${actionButtonClassName} ${outlineButtonClassName}`}
           title="Void this entry so it no longer counts"
         >
-          <Ban className="w-3 h-3" />
+          <Ban className="w-3.5 h-3.5" />
           Void
         </button>
       )}

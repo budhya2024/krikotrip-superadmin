@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertCircle, Plus, Trash2, X } from 'lucide-react';
+import { AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   useReplacePaymentPlanMutation,
@@ -44,14 +44,15 @@ const MAX_PLAN_ITEMS = 12;
 const DUE_ON_OPTIONS = Object.keys(DUE_ON_LABELS) as PaymentDueOn[];
 
 const PRESET_LABELS: Record<PlanPreset, string> = {
-  full: 'Full payment',
-  advance: 'Advance + balance',
+  full: 'Full Payment',
+  advance: 'Advance + Balance',
   custom: 'Custom',
 };
 
 const inputClassName =
-  'w-full px-2.5 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white';
-const labelClassName = 'block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1';
+  'w-full p-2 rounded-[4px] border outline-none font-medium bg-slate-50 border-slate-200 text-slate-900 focus:border-blue-600 dark:bg-slate-800 dark:border-slate-700 dark:text-white dark:focus:border-blue-500';
+const labelClassName = 'block font-semibold mb-1 text-slate-700 dark:text-slate-300';
+const rowLabelClassName = 'block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300';
 
 const todayIso = (): string => {
   const now = new Date();
@@ -210,276 +211,280 @@ export const PaymentPlanEditorModal: React.FC<PaymentPlanEditorModalProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
+    <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/60">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-[4px] border p-5 shadow-2xl space-y-4 text-xs bg-white border-slate-200 text-slate-900 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-100"
+        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-[4px] border p-6 bg-white border-slate-200 text-slate-900 dark:bg-slate-900 dark:border-slate-800 dark:text-white"
       >
-        <div className="flex items-start justify-between gap-3 pb-2 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex items-center justify-between pb-3.5 border-b border-slate-200 dark:border-slate-800">
           <div>
+            <span className="text-xs font-semibold text-blue-600 uppercase">Booking #{payments.reference}</span>
             <h3 className="font-semibold text-base text-slate-900 dark:text-white">
-              {hasPlan ? 'Edit payment plan' : 'Add payment plan'}
+              {hasPlan ? 'Edit Payment Plan' : 'Add Payment Plan'}
             </h3>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-xs text-slate-500">
               Parts must add up to the final price of {formatInr(finalPricePaise)}.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-[4px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="p-1 rounded-[4px] text-slate-400 hover:text-slate-600 cursor-pointer"
             title="Close"
           >
-            <X className="w-5 h-5" />
+            ✕
           </button>
         </div>
 
-        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-[4px] w-fit">
-          {(Object.keys(PRESET_LABELS) as PlanPreset[]).map((option) => (
-            <button
-              key={option}
-              type="button"
-              onClick={() => setPreset(option)}
-              className={`px-3 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer ${
-                preset === option
-                  ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              {PRESET_LABELS[option]}
-            </button>
-          ))}
-        </div>
-
-        {error && (
-          <div className="p-2 rounded-[4px] bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
-            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-            {error}
-          </div>
-        )}
-
-        {preset === 'full' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className={labelClassName}>Due</label>
-              <select
-                value={fullDueOn}
-                onChange={(e) => setFullDueOn(DUE_ON_OPTIONS.find((option) => option === e.target.value) ?? 'date')}
-                className={inputClassName}
+        <div className="mt-4 space-y-4 text-sm">
+          <div className="flex items-center gap-2 flex-wrap">
+            {(Object.keys(PRESET_LABELS) as PlanPreset[]).map((option) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => setPreset(option)}
+                className={`px-3 py-1.5 rounded-[4px] text-xs font-semibold border transition-colors cursor-pointer ${
+                  preset === option
+                    ? 'bg-blue-600 text-white border-blue-600'
+                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
               >
-                {DUE_ON_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {DUE_ON_LABELS[option]}
-                  </option>
-                ))}
-              </select>
+                {PRESET_LABELS[option]}
+              </button>
+            ))}
+          </div>
+
+          {error && (
+            <div className="p-3 rounded-[4px] bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/80 text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              {error}
             </div>
-            {fullDueOn === 'date' && (
+          )}
+
+          {preset === 'full' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className={labelClassName}>Due date</label>
-                <input
-                  type="date"
-                  value={fullDueDate}
-                  onChange={(e) => setFullDueDate(e.target.value)}
+                <label className={labelClassName}>Due</label>
+                <select
+                  value={fullDueOn}
+                  onChange={(e) => setFullDueOn(DUE_ON_OPTIONS.find((option) => option === e.target.value) ?? 'date')}
                   className={inputClassName}
-                />
+                >
+                  {DUE_ON_OPTIONS.map((option) => (
+                    <option key={option} value={option}>
+                      {DUE_ON_LABELS[option]}
+                    </option>
+                  ))}
+                </select>
               </div>
-            )}
-            <p className="sm:col-span-2 text-[11px] text-slate-500">
-              One part of {formatInr(finalPricePaise)}, collected by the agency.
-            </p>
-          </div>
-        )}
-
-        {preset === 'advance' && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className={labelClassName}>Advance as</label>
-              <select
-                value={advance.mode}
-                onChange={(e) => updateAdvance('mode', e.target.value === 'amount' ? 'amount' : 'percent')}
-                className={inputClassName}
-              >
-                <option value="percent">Percent of price</option>
-                <option value="amount">Amount (₹)</option>
-              </select>
-            </div>
-            <div>
-              <label className={labelClassName}>{advance.mode === 'percent' ? 'Advance (%)' : 'Advance (₹)'}</label>
-              <input
-                type="number"
-                min="0"
-                step={advance.mode === 'percent' ? '1' : '0.01'}
-                value={advance.value}
-                onChange={(e) => updateAdvance('value', e.target.value)}
-                className={inputClassName}
-              />
-            </div>
-            <div>
-              <label className={labelClassName}>Advance due by</label>
-              <input
-                type="date"
-                value={advance.dueDate}
-                onChange={(e) => updateAdvance('dueDate', e.target.value)}
-                className={inputClassName}
-              />
-            </div>
-            <div>
-              <label className={labelClassName}>Balance due</label>
-              <select
-                value={advance.balanceDue}
-                onChange={(e) => updateAdvance('balanceDue', e.target.value === 'date' ? 'date' : 'trip_start')}
-                className={inputClassName}
-              >
-                <option value="trip_start">On arrival (trip start)</option>
-                <option value="date">By a date</option>
-              </select>
-            </div>
-            {advance.balanceDue === 'date' && (
-              <div>
-                <label className={labelClassName}>Balance due by</label>
-                <input
-                  type="date"
-                  value={advance.balanceDueDate}
-                  onChange={(e) => updateAdvance('balanceDueDate', e.target.value)}
-                  className={inputClassName}
-                />
-              </div>
-            )}
-            <div>
-              <label className={labelClassName}>Balance collected by</label>
-              {collectorSelect(advance.balanceCollector, (collector) => updateAdvance('balanceCollector', collector))}
-            </div>
-          </div>
-        )}
-
-        {preset === 'custom' && (
-          <div className="space-y-2">
-            {rows.map((row) => (
-              <div
-                key={row.key}
-                className="grid grid-cols-2 sm:grid-cols-[1.2fr_1fr_1fr_1fr_1fr_auto] gap-2 items-end p-2 rounded-[4px] border border-slate-200 dark:border-slate-700"
-              >
+              {fullDueOn === 'date' && (
                 <div>
-                  <label className={labelClassName}>Label</label>
-                  <input
-                    type="text"
-                    maxLength={60}
-                    value={row.label}
-                    onChange={(e) => updateRow(row.key, 'label', e.target.value)}
-                    className={inputClassName}
-                  />
-                </div>
-                <div>
-                  <label className={labelClassName}>Amount (₹)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={row.amount}
-                    onChange={(e) => updateRow(row.key, 'amount', e.target.value)}
-                    className={inputClassName}
-                  />
-                </div>
-                <div>
-                  <label className={labelClassName}>Due</label>
-                  <select
-                    value={row.dueOn}
-                    onChange={(e) =>
-                      updateRow(row.key, 'dueOn', DUE_ON_OPTIONS.find((option) => option === e.target.value) ?? 'date')
-                    }
-                    className={inputClassName}
-                  >
-                    {DUE_ON_OPTIONS.map((option) => (
-                      <option key={option} value={option}>
-                        {DUE_ON_LABELS[option]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className={labelClassName}>Due date</label>
+                  <label className={labelClassName}>Due Date</label>
                   <input
                     type="date"
-                    disabled={row.dueOn !== 'date'}
-                    value={row.dueOn === 'date' ? row.dueDate : ''}
-                    onChange={(e) => updateRow(row.key, 'dueDate', e.target.value)}
-                    className={`${inputClassName} disabled:opacity-50`}
+                    value={fullDueDate}
+                    onChange={(e) => setFullDueDate(e.target.value)}
+                    className={inputClassName}
                   />
                 </div>
-                <div>
-                  <label className={labelClassName}>Collector</label>
-                  {collectorSelect(row.collector, (collector) => updateRow(row.key, 'collector', collector))}
-                </div>
-                <button
-                  type="button"
-                  disabled={rows.length === 1}
-                  onClick={() => setRows((previous) => previous.filter((item) => item.key !== row.key))}
-                  className="p-2 rounded-[4px] text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-30 cursor-pointer"
-                  title="Remove part"
+              )}
+              <p className="sm:col-span-2 text-[11px] text-slate-400">
+                One part of {formatInr(finalPricePaise)}, collected by the agency.
+              </p>
+            </div>
+          )}
+
+          {preset === 'advance' && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className={labelClassName}>Advance As</label>
+                <select
+                  value={advance.mode}
+                  onChange={(e) => updateAdvance('mode', e.target.value === 'amount' ? 'amount' : 'percent')}
+                  className={inputClassName}
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                  <option value="percent">Percent of price</option>
+                  <option value="amount">Amount (₹)</option>
+                </select>
               </div>
-            ))}
-            <button
-              type="button"
-              disabled={rows.length >= MAX_PLAN_ITEMS}
-              onClick={() =>
-                setRows((previous) => [
-                  ...previous,
-                  createRow({ label: '', amount: '', dueOn: 'trip_start', dueDate: '', collector: 'agency' }),
-                ])
-              }
-              className="px-2.5 py-1 rounded-[4px] border border-dashed border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 font-semibold flex items-center gap-1 disabled:opacity-50 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Add part
-            </button>
-          </div>
-        )}
+              <div>
+                <label className={labelClassName}>{advance.mode === 'percent' ? 'Advance (%)' : 'Advance (₹)'}</label>
+                <input
+                  type="number"
+                  min="0"
+                  step={advance.mode === 'percent' ? '1' : '0.01'}
+                  value={advance.value}
+                  onChange={(e) => updateAdvance('value', e.target.value)}
+                  className={inputClassName}
+                />
+              </div>
+              <div>
+                <label className={labelClassName}>Advance Due By</label>
+                <input
+                  type="date"
+                  value={advance.dueDate}
+                  onChange={(e) => updateAdvance('dueDate', e.target.value)}
+                  className={inputClassName}
+                />
+              </div>
+              <div>
+                <label className={labelClassName}>Balance Due</label>
+                <select
+                  value={advance.balanceDue}
+                  onChange={(e) => updateAdvance('balanceDue', e.target.value === 'date' ? 'date' : 'trip_start')}
+                  className={inputClassName}
+                >
+                  <option value="trip_start">On arrival (trip start)</option>
+                  <option value="date">By a date</option>
+                </select>
+              </div>
+              {advance.balanceDue === 'date' && (
+                <div>
+                  <label className={labelClassName}>Balance Due By</label>
+                  <input
+                    type="date"
+                    value={advance.balanceDueDate}
+                    onChange={(e) => updateAdvance('balanceDueDate', e.target.value)}
+                    className={inputClassName}
+                  />
+                </div>
+              )}
+              <div>
+                <label className={labelClassName}>Balance Collected By</label>
+                {collectorSelect(advance.balanceCollector, (collector) => updateAdvance('balanceCollector', collector))}
+              </div>
+            </div>
+          )}
 
-        <div className="flex items-center justify-between text-[11px] p-2 rounded-[4px] bg-slate-50 dark:bg-slate-800/60">
-          <span className="text-slate-500">
-            Planned {plannedPaise === null ? '—' : formatInr(plannedPaise)} of {formatInr(finalPricePaise)}
-          </span>
-          {differencePaise !== null && differencePaise !== 0 && (
-            <span className="font-semibold text-rose-600 dark:text-rose-400">
-              {differencePaise > 0
-                ? `${formatInr(differencePaise)} still unplanned`
-                : `${formatInr(-differencePaise)} over the price`}
+          {preset === 'custom' && (
+            <div className="space-y-2">
+              {rows.map((row) => (
+                <div
+                  key={row.key}
+                  className="grid grid-cols-2 sm:grid-cols-[1.2fr_1fr_1fr_1fr_1fr_auto] gap-2 items-end p-3 rounded-[4px] bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/80 text-xs"
+                >
+                  <div>
+                    <label className={rowLabelClassName}>Label</label>
+                    <input
+                      type="text"
+                      maxLength={60}
+                      value={row.label}
+                      onChange={(e) => updateRow(row.key, 'label', e.target.value)}
+                      className={inputClassName}
+                    />
+                  </div>
+                  <div>
+                    <label className={rowLabelClassName}>Amount (₹)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={row.amount}
+                      onChange={(e) => updateRow(row.key, 'amount', e.target.value)}
+                      className={inputClassName}
+                    />
+                  </div>
+                  <div>
+                    <label className={rowLabelClassName}>Due</label>
+                    <select
+                      value={row.dueOn}
+                      onChange={(e) =>
+                        updateRow(row.key, 'dueOn', DUE_ON_OPTIONS.find((option) => option === e.target.value) ?? 'date')
+                      }
+                      className={inputClassName}
+                    >
+                      {DUE_ON_OPTIONS.map((option) => (
+                        <option key={option} value={option}>
+                          {DUE_ON_LABELS[option]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className={rowLabelClassName}>Due Date</label>
+                    <input
+                      type="date"
+                      disabled={row.dueOn !== 'date'}
+                      value={row.dueOn === 'date' ? row.dueDate : ''}
+                      onChange={(e) => updateRow(row.key, 'dueDate', e.target.value)}
+                      className={`${inputClassName} disabled:opacity-50`}
+                    />
+                  </div>
+                  <div>
+                    <label className={rowLabelClassName}>Collector</label>
+                    {collectorSelect(row.collector, (collector) => updateRow(row.key, 'collector', collector))}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={rows.length === 1}
+                    onClick={() => setRows((previous) => previous.filter((item) => item.key !== row.key))}
+                    className="p-2 rounded-[4px] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-30 cursor-pointer"
+                    title="Remove part"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                disabled={rows.length >= MAX_PLAN_ITEMS}
+                onClick={() =>
+                  setRows((previous) => [
+                    ...previous,
+                    createRow({ label: '', amount: '', dueOn: 'trip_start', dueDate: '', collector: 'agency' }),
+                  ])
+                }
+                className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 disabled:opacity-50 disabled:no-underline cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Part</span>
+              </button>
+            </div>
+          )}
+
+          <div className="p-3.5 rounded-[4px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+            <span className="text-slate-500">
+              Planned {plannedPaise === null ? '—' : formatInr(plannedPaise)} of {formatInr(finalPricePaise)}
             </span>
-          )}
-        </div>
+            {differencePaise !== null && differencePaise !== 0 && (
+              <span className="font-semibold text-rose-600 dark:text-rose-400">
+                {differencePaise > 0
+                  ? `${formatInr(differencePaise)} still unplanned`
+                  : `${formatInr(-differencePaise)} over the price`}
+              </span>
+            )}
+          </div>
 
-        <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-          {hasPlan ? (
-            <button
-              type="button"
-              disabled={replacePlanMutation.isPending}
-              onClick={() => savePlan([], 'Payment plan removed')}
-              className="px-3 py-1.5 font-semibold rounded-[4px] border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 disabled:opacity-50 cursor-pointer"
-            >
-              Remove plan
-            </button>
-          ) : (
-            <span />
-          )}
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3 py-1.5 font-semibold rounded-[4px] border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={replacePlanMutation.isPending}
-              className="px-4 py-1.5 font-semibold rounded-[4px] bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50 cursor-pointer"
-            >
-              {replacePlanMutation.isPending ? 'Saving...' : 'Save plan'}
-            </button>
+          <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+            {hasPlan ? (
+              <button
+                type="button"
+                disabled={replacePlanMutation.isPending}
+                onClick={() => savePlan([], 'Payment plan removed')}
+                className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-[4px] border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Remove Plan</span>
+              </button>
+            ) : (
+              <span />
+            )}
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 text-sm font-semibold rounded-[4px] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={replacePlanMutation.isPending}
+                className="px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-[4px] disabled:opacity-50 cursor-pointer"
+              >
+                {replacePlanMutation.isPending ? 'Saving...' : 'Save Plan'}
+              </button>
+            </div>
           </div>
         </div>
       </form>

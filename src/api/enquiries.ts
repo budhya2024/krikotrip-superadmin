@@ -208,36 +208,6 @@ export async function deleteAdminEnquiry(id: string): Promise<void> {
   await http.delete(`/admin/enquiries/${id}`)
 }
 
-export async function exportEnquiriesCsv(params?: ListAdminEnquiriesParams): Promise<void> {
-  const query = new URLSearchParams()
-  if (params?.q) query.set('q', params.q)
-  if (params?.status && params.status !== 'all') query.set('status', params.status)
-  if (params?.source && params.source !== 'all') query.set('source', params.source)
-  if (params?.destinationId) query.set('destinationId', params.destinationId)
-  if (params?.vendorId) query.set('vendorId', params.vendorId)
-  if (params?.from) query.set('from', params.from)
-  if (params?.to) query.set('to', params.to)
-
-  const qs = query.toString()
-  const url = `/admin/enquiries/export${qs ? `?${qs}` : ''}`
-  const response = (await http.get(url, { responseType: 'blob' })) as unknown as {
-    data?: BlobPart
-  }
-  const blobData = response?.data ?? (response as unknown as BlobPart)
-  const blob = new Blob([blobData], { type: 'text/csv;charset=utf-8;' })
-  const downloadUrl = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = downloadUrl
-  link.setAttribute(
-    'download',
-    `krikotrip-enquiries-${new Date().toISOString().slice(0, 10)}.csv`,
-  )
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  URL.revokeObjectURL(downloadUrl)
-}
-
 export function useAdminEnquiriesQuery(params?: ListAdminEnquiriesParams) {
   return useQuery({
     queryKey: queryKeys.enquiries.list(params as Record<string, unknown> | undefined),
