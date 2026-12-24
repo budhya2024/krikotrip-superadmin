@@ -102,35 +102,6 @@ export function useContactMessageDetailQuery(id: string | null) {
   })
 }
 
-export function useUpdateContactMessageStatusMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async ({
-      id,
-      status,
-    }: {
-      id: string
-      status: 'unread' | 'read' | 'replied' | 'archived'
-    }) => {
-      const res = (await http.patch(`/admin/contact-messages/${id}/status`, {
-        status,
-      })) as { data: ContactMessageDetail }
-      return res.data
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.contacts.all })
-      queryClient.setQueryData(queryKeys.contacts.detail(data.id), (old: ContactMessageDetail | undefined) => {
-        if (!old) return data
-        return {
-          ...old,
-          status: data.status,
-          readAt: data.readAt,
-        }
-      })
-    },
-  })
-}
-
 export function useSendContactReplyMutation() {
   const queryClient = useQueryClient()
   return useMutation({

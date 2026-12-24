@@ -121,7 +121,6 @@ export const ChatbotView: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      
       <div
         className={`p-4 sm:p-5 rounded-[4px] border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
           }`}
@@ -135,9 +134,6 @@ export const ChatbotView: React.FC = () => {
               <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
                 AI Travel Chatbot
               </h2>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-[4px] text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-200 dark:border-amber-900">
-                Preview – not live
-              </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
               Live automated customer assistance, lead generation, and package inquiry answering.
@@ -145,7 +141,6 @@ export const ChatbotView: React.FC = () => {
           </div>
         </div>
 
-        
         <div className="flex items-center gap-3 self-end sm:self-center">
           <button
             type="button"
@@ -167,15 +162,6 @@ export const ChatbotView: React.FC = () => {
               {isBotActive ? 'Bot Online' : 'Bot Offline'}
             </span>
           </button>
-        </div>
-      </div>
-
-      <div className="p-3.5 rounded-[4px] border border-amber-200 dark:border-amber-900 bg-amber-50/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 flex items-center justify-between text-xs">
-        <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          <span>
-            <strong>Feature Preview (Deferred / L3):</strong> This interactive chatbot console is currently in simulated preview mode. Live customer chat orchestration and direct enquiry creation will be enabled upon deployment of Milestone L3.
-          </span>
         </div>
       </div>
 
@@ -231,7 +217,6 @@ export const ChatbotView: React.FC = () => {
         </div>
       </div>
 
-      
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-1">
         <button
           onClick={() => setActiveTab('simulator')}
@@ -267,15 +252,12 @@ export const ChatbotView: React.FC = () => {
         </button>
       </div>
 
-      
       {activeTab === 'simulator' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          
           <div
             className={`lg:col-span-2 rounded-[4px] border flex flex-col h-[560px] ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
               }`}
           >
-            
             <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="relative">
@@ -303,7 +285,6 @@ export const ChatbotView: React.FC = () => {
               </button>
             </div>
 
-            
             <div className="flex-1 p-4 overflow-y-auto space-y-3">
               {messages.map((m) => (
                 <div
@@ -337,7 +318,6 @@ export const ChatbotView: React.FC = () => {
               )}
             </div>
 
-            
             <div className="p-3 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2">
               <input
                 type="text"
@@ -363,7 +343,6 @@ export const ChatbotView: React.FC = () => {
             </div>
           </div>
 
-          
           <div
             className={`p-4 rounded-[4px] border space-y-3.5 flex flex-col justify-between ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
               }`}
@@ -410,7 +389,6 @@ export const ChatbotView: React.FC = () => {
         </div>
       )}
 
-      
       {activeTab === 'settings' && (
         <div
           className={`max-w-2xl p-5 rounded-[4px] border ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
@@ -512,7 +490,6 @@ export const ChatbotView: React.FC = () => {
         </div>
       )}
 
-      
       {activeTab === 'logs' && (
         <div
           className={`rounded-[4px] border overflow-hidden shadow-xs ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
