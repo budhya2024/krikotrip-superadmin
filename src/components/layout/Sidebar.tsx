@@ -6,7 +6,6 @@ import {
   BookOpen,
   Image as GalleryIcon,
   Mail,
-  Newspaper,
   Settings as SettingsIcon,
   LayoutDashboard,
   Home,
@@ -16,13 +15,12 @@ import {
   Building2,
   Star,
   Bot,
-  LogOut,
-  Users,
   Wallet,
 } from 'lucide-react';
 import type { NavigationKey, NavItem } from '../../types';
 import { useTheme } from '../../context/use-theme';
 import { useAuth } from '../../auth/use-auth';
+import { AdminAvatar } from '../common/AdminAvatar';
 import brandLogo from '../../assets/images/brand-logo.png';
 
 interface SidebarProps {
@@ -43,7 +41,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
 }) => {
   const { theme } = useTheme();
-  const { adminUser, signOut } = useAuth();
+  const { adminUser } = useAuth();
 
   const navItems: NavItem[] = [
     {
@@ -131,14 +129,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         return <GalleryIcon className={iconClass} />;
       case 'Mail':
         return <Mail className={iconClass} />;
-      case 'Newspaper':
-        return <Newspaper className={iconClass} />;
       case 'Bot':
         return <Bot className={iconClass} />;
       case 'SettingsIcon':
         return <SettingsIcon className={iconClass} />;
-      case 'Users':
-        return <Users className={iconClass} />;
       case 'Wallet':
         return <Wallet className={iconClass} />;
       default:
@@ -147,7 +141,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const adminDisplayName = adminUser?.name || 'Super Admin';
-  const initialLetter = adminDisplayName.charAt(0).toUpperCase();
 
   const sidebarContent = (
     <div
@@ -250,87 +243,53 @@ export const Sidebar: React.FC<SidebarProps> = ({
       >
         {!isCollapsed ? (
           <div
-            className={`p-2.5 rounded-lg flex items-center justify-between transition-colors ${theme === 'dark'
-              ? 'bg-slate-800/80 text-slate-100'
-              : 'bg-white shadow-xs text-slate-800'
+            onClick={() => onSelectTab('settings')}
+            className={`p-2.5 rounded-[4px] flex items-center justify-between cursor-pointer transition-colors ${theme === 'dark'
+              ? 'bg-slate-800/80 hover:bg-slate-800 text-slate-100'
+              : 'bg-white shadow-xs hover:bg-blue-50/60 text-slate-800'
               }`}
+            title="Open Admin Profile & Settings"
           >
-            <div
-              onClick={() => onSelectTab('settings')}
-              className="flex items-center gap-2.5 overflow-hidden cursor-pointer min-w-0"
-              title="Open Admin Profile & Settings"
-            >
-              {adminUser?.avatarUrl ? (
-                <img
-                  src={adminUser.avatarUrl}
-                  alt={adminDisplayName}
-                  className="w-8 h-8 rounded-full object-cover ring-2 ring-blue-500/20 shrink-0"
-                />
-              ) : (
-                <div className="w-8 h-8 rounded-full bg-blue-600 text-white font-semibold flex items-center justify-center text-xs ring-2 ring-blue-500/20 shrink-0">
-                  {initialLetter}
-                </div>
-              )}
-              <div className="flex flex-col truncate min-w-0">
+            <div className="flex items-center gap-2.5 overflow-hidden">
+              <AdminAvatar name={adminDisplayName} avatarUrl={adminUser?.avatarUrl} sizeClassName="w-8 h-8" />
+              <div className="flex flex-col truncate">
                 <span className="text-sm font-semibold truncate">
                   {adminDisplayName}
                 </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                  {adminUser?.email || 'Super Admin'}
+                <span className="text-xs text-blue-600 dark:text-blue-400 font-semibold truncate">
+                  Super Admin Panel
                 </span>
               </div>
             </div>
-
-            <div className="flex items-center gap-1 shrink-0 ml-2">
-              <button
-                type="button"
-                onClick={() => onSelectTab('settings')}
-                className="p-1.5 rounded-md text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
-                title="Settings"
-              >
-                <SettingsIcon className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => void signOut()}
-                className="p-1.5 rounded-md text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
-                title="Sign Out"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectTab('settings');
+              }}
+              className="p-1.5 rounded-[4px] text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
+              title="Settings"
+            >
+              <SettingsIcon className="w-4 h-4" />
+            </button>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-2 py-0.5">
             <button
-              onClick={() => onSelectTab('settings')}
-              title={`Settings (${adminDisplayName})`}
-              className="w-10 h-10 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center p-1.5 shrink-0 hover:border-blue-500 hover:bg-blue-50/50 dark:hover:bg-slate-700 transition-all cursor-pointer"
+              onClick={onToggleCollapse}
+              title="KrikoTrip Super Admin (Click to expand)"
+              className="w-10 h-10 rounded-[4px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center p-1.5 shrink-0 hover:border-blue-500 hover:bg-blue-50/50 dark:hover:bg-slate-700 transition-all cursor-pointer"
             >
-              {adminUser?.avatarUrl ? (
-                <img
-                  src={adminUser.avatarUrl}
-                  alt={adminDisplayName}
-                  className="w-7 h-7 rounded-full object-cover"
-                />
-              ) : (
-                <div className="w-7 h-7 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-xs">
-                  {initialLetter}
-                </div>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className="w-full flex items-center justify-center p-1.5 rounded-md border border-slate-200 dark:border-slate-800 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
-              title="Sign Out"
-            >
-              <LogOut className="w-4 h-4" />
+              <img
+                src="/favicon.ico"
+                alt="KrikoTrip Logo"
+                className="w-7 h-7 object-contain"
+              />
             </button>
             <button
               type="button"
               onClick={onToggleCollapse}
-              className="w-full flex items-center justify-center p-1.5 rounded-[4px] border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="w-full flex items-center justify-center p-1.5 rounded-[4px] border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               title="Expand sidebar"
             >
               <ChevronRight className="w-4 h-4" />
