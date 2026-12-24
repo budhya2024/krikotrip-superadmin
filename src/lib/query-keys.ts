@@ -64,13 +64,6 @@ export const queryKeys = {
     all: ['faqs'] as const,
     list: (scope?: string) => ['faqs', 'list', scope] as const,
   },
-  coupons: {
-    all: ['coupons'] as const,
-    list: (filters?: Record<string, unknown>) => ['coupons', 'list', filters] as const,
-    detail: (id: string) => ['coupons', 'detail', id] as const,
-    redemptions: (id: string, filters?: Record<string, unknown>) =>
-      ['coupons', 'redemptions', id, filters] as const,
-  },
   contacts: {
     all: ['contacts'] as const,
     lists: ['contacts', 'list'] as const,
