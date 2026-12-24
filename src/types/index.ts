@@ -29,41 +29,6 @@ export interface NavItem {
   subItems?: NavSubItem[];
 }
 
-export interface VendorCompletedTour {
-  id: string;
-  tourTitle: string;
-  customerName: string;
-  destination: string;
-  completedDate: string;
-  passengers: number;
-  payoutAmount: number;
-  rating?: number;
-  feedback?: string;
-}
-
-export interface Vendor {
-  id: string;
-  businessName: string;
-  contactPerson: string;
-  email: string;
-  phone: string;
-  category: 'Tour Operator' | 'Resort & Hotel' | 'Transport & Fleet' | 'Adventure Guide';
-  location: string;
-  assignedDestinations: string[];
-  toursListed: number;
-  toursCompleted?: number;
-  completedToursList?: VendorCompletedTour[];
-  totalPayoutDisbursed?: number;
-  rating?: number;
-  commissionRate: number;
-  portalAccess: boolean;
-  portalRole: 'Vendor Admin' | 'Vendor Manager' | 'Staff';
-  status: 'Active' | 'Pending Approval' | 'Suspended';
-  createdAt: string;
-  registrationId?: string;
-  portalPassword?: string;
-}
-
 export interface ItineraryDay {
   dayNumber: number;
   title: string;
@@ -84,48 +49,6 @@ export interface TourFaq {
   id: string;
   question: string;
   answer: string;
-}
-
-export interface TourReview {
-  id: string;
-  tourId: string;
-  tourTitle?: string;
-  destination?: string;
-  customerName: string;
-  customerEmail?: string;
-  customerPhone?: string;
-  customerAvatar?: string;
-  rating: number;
-  date: string;
-  comment: string;
-  verifiedBooking: boolean;
-  status: 'Approved' | 'Pending' | 'Hidden';
-  showOnPackage?: boolean;
-  showOnHome?: boolean;
-  adminReply?: string;
-  photos?: string[];
-}
-
-export interface Tour {
-  id: string;
-  title: string;
-  destination: string;
-  country: string;
-  duration: string;
-  price: number;
-  rating: number;
-  reviewsCount: number;
-  featuredImage: string;
-  category: 'Adventure' | 'Luxury' | 'Honeymoon' | 'Family' | 'Cultural';
-  status: 'Published' | 'Draft' | 'Archived';
-  seatsAvailable: number;
-  description?: string;
-  highlights?: string[];
-  itinerary?: ItineraryDay[];
-  inclusions?: string[];
-  exclusions?: string[];
-  faqs?: TourFaq[];
-  reviews?: TourReview[];
 }
 
 export interface BookingEnquiry {
@@ -188,33 +111,6 @@ export interface ContactMessage {
   message: string;
   status: 'Unread' | 'Replied' | 'Archived';
   receivedAt: string;
-}
-
-export interface AgencySettings {
-  agencyName: string;
-  tagline: string;
-  contactEmail: string;
-  phone: string;
-  whatsappNumber?: string;
-  address: string;
-  mapEmbedUrl?: string;
-  currency: string;
-  timezone: string;
-  bookingAutoConfirm: boolean;
-  emailNotifications: boolean;
-  smsAlerts: boolean;
-  autoApproveVerified?: boolean;
-  reviewConfig?: {
-    autoApproveVerified: boolean;
-  };
-  socialLinks?: Record<string, string>;
-  homeStats?: Array<{
-    id?: string;
-    label: string;
-    value: string;
-    number?: string;
-    icon?: string;
-  }>;
 }
 
 export interface DiscountOffer {

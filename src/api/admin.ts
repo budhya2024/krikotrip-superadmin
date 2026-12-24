@@ -21,6 +21,7 @@ export async function fetchAdminSession(): Promise<AdminUser> {
 }
 
 export interface UpdateAdminProfileInput {
+  name?: string
   phone?: string | null
   avatarMediaId?: string | null
 }
