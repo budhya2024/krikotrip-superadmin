@@ -57,9 +57,13 @@ export interface TripFacts {
   groupSize?: string
   languages?: string
   bestSeason?: string
+  meals?: string
+  transport?: string
+  ageRange?: string
+  petPolicy?: string
+  departureTime?: string
   startingPoint?: string
   endingPoint?: string
-  [key: string]: string | undefined
 }
 
 export interface AdminPackageDetail {

@@ -1046,7 +1046,7 @@ export const BookingEnquiryView: React.FC<BookingEnquiryViewProps> = ({ vendors:
                         <span className="text-slate-400 block text-[11px] font-semibold uppercase tracking-wider mb-1">
                           Message / Customer Notes:
                         </span>
-                        <p className="p-2.5 rounded-[4px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 leading-relaxed italic">
+                        <p className="p-2.5 rounded-[4px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 leading-relaxed italic whitespace-pre-line">
                           &ldquo;{selectedEnquiryDetail.message}&rdquo;
                         </p>
                       </div>

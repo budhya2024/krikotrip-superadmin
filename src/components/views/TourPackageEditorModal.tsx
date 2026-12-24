@@ -24,6 +24,8 @@ import type { GalleryImage, Tour, ItineraryDay, TourFaq } from '../../types';
 import { useTheme } from '../../context/use-theme';
 import { ImageUploadField } from '../common/ImageUploadField';
 import { ImageGalleryField } from '../common/ImageGalleryField';
+import { TripFactsFields } from './TripFactsFields';
+import { EMPTY_TRIP_FACTS, toTripFactsForm, toTripFactsPayload, type TripFactsForm } from './trip-facts';
 import { useDestinationsQuery } from '../../api/destinations';
 import { useThemesQuery } from '../../api/themes';
 import {
@@ -141,11 +143,7 @@ interface TourFormState {
   hotelStars: number;
   hotelRoom: string;
   hotelAmenities: string[];
-  groupSize: string;
-  languages: string;
-  bestSeason: string;
-  startingPoint: string;
-  endingPoint: string;
+  tripFacts: TripFactsForm;
   seoTitle: string;
   metaDescription: string;
   itinerary: ItineraryDay[];
@@ -183,11 +181,7 @@ const buildTourForm = (tour: Tour | null): TourFormState => ({
   hotelStars: 4,
   hotelRoom: '',
   hotelAmenities: [],
-  groupSize: '',
-  languages: '',
-  bestSeason: '',
-  startingPoint: '',
-  endingPoint: '',
+  tripFacts: EMPTY_TRIP_FACTS,
   seoTitle: '',
   metaDescription: '',
   itinerary: tour?.itinerary || [],
@@ -251,13 +245,7 @@ const applyPackageDetail = (form: TourFormState, detail: AdminPackageDetail): To
     hotelRoom: detail.hotel.room || '',
     hotelAmenities: detail.hotel.amenities || [],
   }),
-  ...(detail.tripFacts && {
-    groupSize: detail.tripFacts.groupSize || '2-12 travelers',
-    languages: detail.tripFacts.languages || 'English, Hindi',
-    bestSeason: detail.tripFacts.bestSeason || 'Oct - May',
-    startingPoint: detail.tripFacts.startingPoint || '',
-    endingPoint: detail.tripFacts.endingPoint || '',
-  }),
+  ...(detail.tripFacts && { tripFacts: toTripFactsForm(detail.tripFacts) }),
   ...(detail.seo && {
     seoTitle: detail.seo.title || '',
     metaDescription: detail.seo.metaDescription || '',
@@ -359,11 +347,7 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
   const [hotelAmenities, setHotelAmenities] = useState<string[]>(initialForm.hotelAmenities);
   const [newAmenityInput, setNewAmenityInput] = useState('');
 
-  const [groupSize, setGroupSize] = useState(initialForm.groupSize);
-  const [languages, setLanguages] = useState(initialForm.languages);
-  const [bestSeason, setBestSeason] = useState(initialForm.bestSeason);
-  const [startingPoint, setStartingPoint] = useState(initialForm.startingPoint);
-  const [endingPoint, setEndingPoint] = useState(initialForm.endingPoint);
+  const [tripFacts, setTripFacts] = useState(initialForm.tripFacts);
 
 
   const [itinerary, setItinerary] = useState<ItineraryDay[]>(initialForm.itinerary);
@@ -527,13 +511,7 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
       hotelStars: Number(hotelStars) || null,
       hotelRoom: hotelRoom.trim() || null,
       hotelAmenities: hotelAmenities.filter(Boolean),
-      tripFacts: {
-        groupSize,
-        languages,
-        bestSeason,
-        startingPoint,
-        endingPoint,
-      },
+      tripFacts: toTripFactsPayload(tripFacts),
       coverMediaId,
       galleryMediaIds: gallery.map((image) => image.id),
       themeIds: selectedThemeIds,
@@ -1192,63 +1170,7 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
                 </div>
               </div>
 
-              <div className="p-4 rounded-[4px] border border-slate-200 dark:border-slate-800 space-y-3">
-                <h4 className="font-semibold text-xs uppercase tracking-wider text-slate-500">
-                  Trip Facts
-                </h4>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-500 mb-1">Group Size</label>
-                    <input
-                      type="text"
-                      value={groupSize}
-                      onChange={(e) => setGroupSize(e.target.value)}
-                      placeholder="e.g. 2-12 travelers"
-                      className={`w-full p-2 text-xs rounded-[4px] border outline-none ${theme === 'dark' ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-500 mb-1">Languages</label>
-                    <input
-                      type="text"
-                      value={languages}
-                      onChange={(e) => setLanguages(e.target.value)}
-                      placeholder="e.g. English, Hindi"
-                      className={`w-full p-2 text-xs rounded-[4px] border outline-none ${theme === 'dark' ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-500 mb-1">Best Season</label>
-                    <input
-                      type="text"
-                      value={bestSeason}
-                      onChange={(e) => setBestSeason(e.target.value)}
-                      placeholder="e.g. Oct - May"
-                      className={`w-full p-2 text-xs rounded-[4px] border outline-none ${theme === 'dark' ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-500 mb-1">Starting Point</label>
-                    <input
-                      type="text"
-                      value={startingPoint}
-                      onChange={(e) => setStartingPoint(e.target.value)}
-                      placeholder="e.g. Port Blair Airport"
-                      className={`w-full p-2 text-xs rounded-[4px] border outline-none ${theme === 'dark' ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-500 mb-1">Ending Point</label>
-                    <input
-                      type="text"
-                      value={endingPoint}
-                      onChange={(e) => setEndingPoint(e.target.value)}
-                      placeholder="e.g. Port Blair Airport"
-                      className={`w-full p-2 text-xs rounded-[4px] border outline-none ${theme === 'dark' ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
-                    />
-                  </div>
-                </div>
-              </div>
+              <TripFactsFields value={tripFacts} onChange={setTripFacts} />
             </div>
           )}
 

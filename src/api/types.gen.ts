@@ -2947,6 +2947,7 @@ export interface paths {
                                 badgeLabel: string | null;
                                 shortDescription: string;
                                 coverImageUrl: string | null;
+                                photoUrls: string[];
                                 ratingAvg: number;
                                 reviewsCount: number;
                                 themes: {
@@ -3070,6 +3071,7 @@ export interface paths {
                                 badgeLabel: string | null;
                                 shortDescription: string;
                                 coverImageUrl: string | null;
+                                photoUrls: string[];
                                 ratingAvg: number;
                                 reviewsCount: number;
                                 themes: {
@@ -3078,6 +3080,7 @@ export interface paths {
                                     slug: string;
                                     name: string;
                                 }[];
+                                bookedTripsCount: number;
                                 overview: string;
                                 highlights: string[];
                                 inclusions: string[];
@@ -3096,6 +3099,9 @@ export interface paths {
                                     meals?: string;
                                     transport?: string;
                                     departureTime?: string;
+                                    petPolicy?: string;
+                                    startingPoint?: string;
+                                    endingPoint?: string;
                                 } | null;
                                 gallery: {
                                     /** Format: uuid */
@@ -3224,6 +3230,7 @@ export interface paths {
                                 badgeLabel: string | null;
                                 shortDescription: string;
                                 coverImageUrl: string | null;
+                                photoUrls: string[];
                                 ratingAvg: number;
                                 reviewsCount: number;
                                 themes: {
@@ -3386,6 +3393,9 @@ export interface paths {
                             meals?: string;
                             transport?: string;
                             departureTime?: string;
+                            petPolicy?: string;
+                            startingPoint?: string;
+                            endingPoint?: string;
                         } | null;
                         coverMediaId?: string | null;
                         /** @default [] */
@@ -3454,6 +3464,7 @@ export interface paths {
                                 badgeLabel: string | null;
                                 shortDescription: string;
                                 coverImageUrl: string | null;
+                                photoUrls: string[];
                                 ratingAvg: number;
                                 reviewsCount: number;
                                 themes: {
@@ -3462,6 +3473,7 @@ export interface paths {
                                     slug: string;
                                     name: string;
                                 }[];
+                                bookedTripsCount: number;
                                 overview: string;
                                 highlights: string[];
                                 inclusions: string[];
@@ -3480,6 +3492,9 @@ export interface paths {
                                     meals?: string;
                                     transport?: string;
                                     departureTime?: string;
+                                    petPolicy?: string;
+                                    startingPoint?: string;
+                                    endingPoint?: string;
                                 } | null;
                                 gallery: {
                                     /** Format: uuid */
@@ -3597,6 +3612,7 @@ export interface paths {
                                 badgeLabel: string | null;
                                 shortDescription: string;
                                 coverImageUrl: string | null;
+                                photoUrls: string[];
                                 ratingAvg: number;
                                 reviewsCount: number;
                                 themes: {
@@ -3605,6 +3621,7 @@ export interface paths {
                                     slug: string;
                                     name: string;
                                 }[];
+                                bookedTripsCount: number;
                                 overview: string;
                                 highlights: string[];
                                 inclusions: string[];
@@ -3623,6 +3640,9 @@ export interface paths {
                                     meals?: string;
                                     transport?: string;
                                     departureTime?: string;
+                                    petPolicy?: string;
+                                    startingPoint?: string;
+                                    endingPoint?: string;
                                 } | null;
                                 gallery: {
                                     /** Format: uuid */
@@ -3756,6 +3776,9 @@ export interface paths {
                             meals?: string;
                             transport?: string;
                             departureTime?: string;
+                            petPolicy?: string;
+                            startingPoint?: string;
+                            endingPoint?: string;
                         } | null;
                         coverMediaId?: string | null;
                         /** @default [] */
@@ -3824,6 +3847,7 @@ export interface paths {
                                 badgeLabel: string | null;
                                 shortDescription: string;
                                 coverImageUrl: string | null;
+                                photoUrls: string[];
                                 ratingAvg: number;
                                 reviewsCount: number;
                                 themes: {
@@ -3832,6 +3856,7 @@ export interface paths {
                                     slug: string;
                                     name: string;
                                 }[];
+                                bookedTripsCount: number;
                                 overview: string;
                                 highlights: string[];
                                 inclusions: string[];
@@ -3850,6 +3875,9 @@ export interface paths {
                                     meals?: string;
                                     transport?: string;
                                     departureTime?: string;
+                                    petPolicy?: string;
+                                    startingPoint?: string;
+                                    endingPoint?: string;
                                 } | null;
                                 gallery: {
                                     /** Format: uuid */
@@ -4017,6 +4045,7 @@ export interface paths {
                                 badgeLabel: string | null;
                                 shortDescription: string;
                                 coverImageUrl: string | null;
+                                photoUrls: string[];
                                 ratingAvg: number;
                                 reviewsCount: number;
                                 themes: {
@@ -4025,6 +4054,7 @@ export interface paths {
                                     slug: string;
                                     name: string;
                                 }[];
+                                bookedTripsCount: number;
                                 overview: string;
                                 highlights: string[];
                                 inclusions: string[];
@@ -4043,6 +4073,9 @@ export interface paths {
                                     meals?: string;
                                     transport?: string;
                                     departureTime?: string;
+                                    petPolicy?: string;
+                                    startingPoint?: string;
+                                    endingPoint?: string;
                                 } | null;
                                 gallery: {
                                     /** Format: uuid */
@@ -4158,6 +4191,7 @@ export interface paths {
                                 badgeLabel: string | null;
                                 shortDescription: string;
                                 coverImageUrl: string | null;
+                                photoUrls: string[];
                                 ratingAvg: number;
                                 reviewsCount: number;
                                 themes: {
@@ -4166,6 +4200,7 @@ export interface paths {
                                     slug: string;
                                     name: string;
                                 }[];
+                                bookedTripsCount: number;
                                 overview: string;
                                 highlights: string[];
                                 inclusions: string[];
@@ -4184,6 +4219,9 @@ export interface paths {
                                     meals?: string;
                                     transport?: string;
                                     departureTime?: string;
+                                    petPolicy?: string;
+                                    startingPoint?: string;
+                                    endingPoint?: string;
                                 } | null;
                                 gallery: {
                                     /** Format: uuid */
