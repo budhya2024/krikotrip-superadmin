@@ -68,3 +68,8 @@ export const formatDateTime = (date: string | Date | number): string => {
     minute: '2-digit',
   }).format(value)
 }
+
+const SHORT_ID_LENGTH = 8;
+
+export const formatShortId = (id: string): string =>
+  id.replace(/-/g, '').slice(-SHORT_ID_LENGTH).toUpperCase();

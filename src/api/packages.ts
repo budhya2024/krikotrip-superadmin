@@ -257,13 +257,6 @@ export async function patchPackageStatus(
   return res.data
 }
 
-export async function duplicatePackage(id: string): Promise<AdminPackageDetail> {
-  const res = (await http.post(`/admin/packages/${id}/duplicate`)) as {
-    data: AdminPackageDetail
-  }
-  return res.data
-}
-
 export async function deletePackage(id: string): Promise<void> {
   await http.delete(`/admin/packages/${id}`)
 }
@@ -313,16 +306,6 @@ export function usePatchPackageStatusMutation() {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.packages.all })
       queryClient.invalidateQueries({ queryKey: queryKeys.packages.detail(variables.id) })
-    },
-  })
-}
-
-export function useDuplicatePackageMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) => duplicatePackage(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.packages.all })
     },
   })
 }

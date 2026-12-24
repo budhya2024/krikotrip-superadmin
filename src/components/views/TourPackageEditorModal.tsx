@@ -18,9 +18,11 @@ import {
   Sparkles,
   Check,
   ArrowLeft,
+  Loader2,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import type { GalleryImage, Tour, ItineraryDay, TourFaq } from '../../types';
+import type { GalleryImage, ItineraryDay, TourFaq } from '../../types';
 import { useTheme } from '../../context/use-theme';
 import { ImageUploadField } from '../common/ImageUploadField';
 import { ImageGalleryField } from '../common/ImageGalleryField';
@@ -41,37 +43,204 @@ import {
   type PackageStatus,
 } from '../../api/packages';
 
-const toTravelType = (val: string): TravelType => {
-  const normalized = val.toLowerCase();
-  if (normalized === 'family' || normalized === 'honeymoon' || normalized === 'leisure' || normalized === 'adventure' || normalized === 'group') {
-    return normalized;
-  }
-  return 'couple';
+type EditorTab = 'basic' | 'about' | 'itinerary' | 'includes' | 'faqs';
+
+interface SelectOption<T extends string> {
+  value: T;
+  label: string;
+}
+
+const CATEGORY_OPTIONS: readonly SelectOption<PackageCategory>[] = [
+  { value: 'honeymoon', label: 'Honeymoon Romantic' },
+  { value: 'luxury', label: 'Luxury Premium' },
+  { value: 'adventure', label: 'Adventure & Scuba' },
+  { value: 'cultural', label: 'Cultural Heritage' },
+  { value: 'family', label: 'Family Vacation' },
+];
+
+const TRAVEL_TYPE_OPTIONS: readonly SelectOption<TravelType>[] = [
+  { value: 'couple', label: 'Couple' },
+  { value: 'family', label: 'Family' },
+  { value: 'honeymoon', label: 'Honeymoon' },
+  { value: 'leisure', label: 'Leisure' },
+  { value: 'adventure', label: 'Adventure' },
+  { value: 'group', label: 'Group' },
+];
+
+const STATUS_OPTIONS: readonly SelectOption<PackageStatus>[] = [
+  { value: 'published', label: 'Published (Live in catalog)' },
+  { value: 'draft', label: 'Draft (Hidden)' },
+  { value: 'archived', label: 'Archived' },
+];
+
+const pickOption = <T extends string>(options: readonly SelectOption<T>[], value: string, fallback: T): T =>
+  options.find((option) => option.value === value)?.value ?? fallback;
+
+type DayDetailKey = 'transport' | 'activities' | 'meals' | 'accommodation';
+
+const DAY_DETAIL_FIELDS: readonly {
+  key: DayDetailKey;
+  label: string;
+  Icon: LucideIcon;
+  placeholder: string;
+}[] = [
+  { key: 'transport', label: 'Transport', Icon: Car, placeholder: 'Car, Flight, Boat' },
+  {
+    key: 'activities',
+    label: 'Activities',
+    Icon: CheckCircle2,
+    placeholder: 'Airport Pick-up, Cellular Jail, Sound & Light Show',
+  },
+  { key: 'meals', label: 'Meals', Icon: Utensils, placeholder: 'Dinner Included / Breakfast & Dinner' },
+  {
+    key: 'accommodation',
+    label: 'Accommodation',
+    Icon: Building,
+    placeholder: 'Peerless Sarovar Portico, Port Blair',
+  },
+];
+
+const LABEL_CLASS = 'block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5';
+const SECTION_CLASS = 'space-y-4 pt-5 border-t border-slate-100 dark:border-slate-800';
+
+const fieldTone = (theme: string) =>
+  theme === 'dark' ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900';
+
+const focusFieldTone = (theme: string) =>
+  theme === 'dark'
+    ? 'bg-slate-800 border-slate-700 text-white focus:border-blue-500'
+    : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-blue-600';
+
+interface TourFormState {
+  title: string;
+  slug: string;
+  subtitle: string;
+  destinationId: string;
+  locationLabel: string;
+  category: PackageCategory;
+  travelType: TravelType;
+  duration: string;
+  price: number;
+  originalPrice: number;
+  seatsAvailable: number;
+  featuredImage: string;
+  coverMediaId: string | null;
+  gallery: GalleryImage[];
+  status: PackageStatus;
+  isFeatured: boolean;
+  featuredRank: number;
+  badgeLabel: string;
+  themeIds: string[];
+  description: string;
+  overview: string;
+  highlights: string[];
+  hotelName: string;
+  hotelStars: number;
+  hotelRoom: string;
+  hotelAmenities: string[];
+  tripFacts: TripFactsForm;
+  seoTitle: string;
+  metaDescription: string;
+  itinerary: ItineraryDay[];
+  inclusions: string[];
+  exclusions: string[];
+  faqs: TourFaq[];
+}
+
+const NEW_TOUR_FORM: TourFormState = {
+  title: '',
+  slug: '',
+  subtitle: '',
+  destinationId: '',
+  locationLabel: '',
+  category: 'luxury',
+  travelType: 'couple',
+  duration: '',
+  price: 0,
+  originalPrice: 0,
+  seatsAvailable: 10,
+  featuredImage: '',
+  coverMediaId: null,
+  gallery: [],
+  status: 'published',
+  isFeatured: false,
+  featuredRank: 1,
+  badgeLabel: '',
+  themeIds: [],
+  description: '',
+  overview: '',
+  highlights: [],
+  hotelName: '',
+  hotelStars: 4,
+  hotelRoom: '',
+  hotelAmenities: [],
+  tripFacts: EMPTY_TRIP_FACTS,
+  seoTitle: '',
+  metaDescription: '',
+  itinerary: [],
+  inclusions: [],
+  exclusions: [],
+  faqs: [],
 };
 
-const toPackageCategory = (val: string): PackageCategory => {
-  const normalized = val.toLowerCase();
-  if (normalized === 'adventure' || normalized === 'honeymoon' || normalized === 'family' || normalized === 'cultural') {
-    return normalized;
-  }
-  return 'luxury';
-};
+const sortByOrder = (media: { id: string; url: string; sortOrder: number }[]): GalleryImage[] =>
+  [...media].sort((a, b) => a.sortOrder - b.sortOrder).map(({ id, url }) => ({ id, url }));
 
-const toPackageStatus = (val: string): PackageStatus => {
-  const normalized = val.toLowerCase();
-  if (normalized === 'draft' || normalized === 'archived') {
-    return normalized;
-  }
-  return 'published';
-};
+const toItineraryDay = (day: ItineraryDayItem): ItineraryDay => ({
+  dayNumber: day.dayNumber,
+  title: day.title,
+  description: day.description,
+  transport: day.transport || '',
+  activities: day.activities?.join(', ') ?? '',
+  meals: day.meals || '',
+  accommodation: day.stay || '',
+  photos: sortByOrder(day.media ?? []),
+});
 
-const TOUR_CATEGORY_BY_PACKAGE_CATEGORY: Record<PackageCategory, Tour['category']> = {
-  adventure: 'Adventure',
-  luxury: 'Luxury',
-  honeymoon: 'Honeymoon',
-  family: 'Family',
-  cultural: 'Cultural',
-};
+const toTourFaq = (faq: PackageFaqItem, index: number): TourFaq => ({
+  id: faq.id || `faq-${index}`,
+  question: faq.question,
+  answer: faq.answer,
+});
+
+const toTourForm = (detail: AdminPackageDetail | undefined): TourFormState =>
+  detail
+    ? {
+        title: detail.title,
+        slug: detail.slug,
+        subtitle: detail.subtitle || '',
+        destinationId: detail.destination.id,
+        locationLabel: detail.locationLabel,
+        category: detail.category,
+        travelType: detail.travelType,
+        duration: `${detail.days} Days / ${detail.nights} Nights`,
+        price: Math.round(detail.pricePaise / 100),
+        originalPrice: detail.originalPricePaise ? Math.round(detail.originalPricePaise / 100) : 0,
+        seatsAvailable: detail.seatsAvailable ?? 10,
+        featuredImage: detail.coverImageUrl || '',
+        coverMediaId: detail.coverMediaId,
+        gallery: sortByOrder(detail.gallery),
+        status: detail.status,
+        isFeatured: detail.isFeatured,
+        featuredRank: detail.featuredRank || 1,
+        badgeLabel: detail.badgeLabel || '',
+        themeIds: detail.themeIds,
+        description: detail.shortDescription,
+        overview: detail.overview,
+        highlights: detail.highlights,
+        hotelName: detail.hotel.name || '',
+        hotelStars: detail.hotel.stars || 4,
+        hotelRoom: detail.hotel.room || '',
+        hotelAmenities: detail.hotel.amenities || [],
+        tripFacts: detail.tripFacts ? toTripFactsForm(detail.tripFacts) : EMPTY_TRIP_FACTS,
+        seoTitle: detail.seo.title || '',
+        metaDescription: detail.seo.metaDescription || '',
+        itinerary: detail.itinerary.map(toItineraryDay),
+        inclusions: detail.inclusions,
+        exclusions: detail.exclusions,
+        faqs: detail.faqs.map(toTourFaq),
+      }
+    : NEW_TOUR_FORM;
 
 interface PackageFormCheck {
   title: string;
@@ -96,8 +265,8 @@ const findPackageFormError = (form: PackageFormCheck): string | null => {
   if (form.originalPrice > 0 && form.originalPrice <= form.price) {
     return 'Original price must be higher than the selling price (or leave it empty).';
   }
-  if (!form.description.trim()) return 'Short description is required.';
-  if (!form.overview.trim()) return 'Overview is required (About tab).';
+  if (!form.overview.trim()) return 'About tour description is required (About tab).';
+  if (!form.description.trim()) return 'Short description is required (About tab).';
   if (!form.hasCover) return 'Please upload a cover image.';
   const incompleteDay = form.itinerary.find((day) => !day.title.trim() || !day.description.trim());
   if (incompleteDay) return `Day ${incompleteDay.dayNumber} needs a title and a description.`;
@@ -106,294 +275,227 @@ const findPackageFormError = (form: PackageFormCheck): string | null => {
   return null;
 };
 
-const TOUR_STATUS_BY_PACKAGE_STATUS: Record<PackageStatus, Tour['status']> = {
-  published: 'Published',
-  draft: 'Draft',
-  archived: 'Archived',
+const parseDuration = (duration: string) => {
+  const days = Number(duration.match(/(\d+)\s*Days?/i)?.[1] ?? 0);
+  const nightsMatch = duration.match(/(\d+)\s*Nights?/i)?.[1];
+  const nights = nightsMatch ? Number(nightsMatch) : Math.max(0, days - 1);
+  return { days, nights };
 };
 
-type EditorTab = 'basic' | 'about' | 'itinerary' | 'includes' | 'faqs';
+const useListDraft = (items: string[], onChange: (items: string[]) => void) => {
+  const [draft, setDraft] = useState('');
 
-interface TourFormState {
-  title: string;
-  slug: string;
-  subtitle: string;
-  destinationId: string;
-  destinationName: string;
-  locationLabel: string;
-  country: string;
-  category: Tour['category'];
-  travelType: string;
-  duration: string;
-  price: number;
-  originalPrice: number;
-  seatsAvailable: number;
-  featuredImage: string;
-  coverMediaId: string | null;
-  gallery: GalleryImage[];
-  status: Tour['status'];
-  isFeatured: boolean;
-  featuredRank: number;
-  badgeLabel: string;
-  selectedThemeIds: string[];
-  description: string;
-  overview: string;
-  highlights: string[];
-  hotelName: string;
-  hotelStars: number;
-  hotelRoom: string;
-  hotelAmenities: string[];
-  tripFacts: TripFactsForm;
-  seoTitle: string;
-  metaDescription: string;
-  itinerary: ItineraryDay[];
-  inclusions: string[];
-  exclusions: string[];
-  faqs: TourFaq[];
+  const add = () => {
+    const value = draft.trim();
+    if (!value) return;
+    onChange([...items, value]);
+    setDraft('');
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      add();
+    }
+  };
+
+  return { draft, setDraft, add, onKeyDown };
+};
+
+interface TextListEditorProps {
+  items: string[];
+  onChange: (items: string[]) => void;
+  icon: React.ReactNode;
+  placeholder: string;
+  addLabel: string;
 }
 
-const buildTourForm = (tour: Tour | null): TourFormState => ({
-  title: tour?.title || '',
-  slug: '',
-  subtitle: '',
-  destinationId: '',
-  destinationName: tour?.destination || '',
-  locationLabel: '',
-  country: tour?.country || 'India',
-  category: tour?.category || 'Luxury',
-  travelType: 'couple',
-  duration: tour?.duration || '',
-  price: tour?.price || 0,
-  originalPrice: 0,
-  seatsAvailable: tour?.seatsAvailable || 10,
-  featuredImage: tour?.featuredImage || '',
-  coverMediaId: null,
-  gallery: [],
-  status: tour?.status || 'Draft',
-  isFeatured: false,
-  featuredRank: 1,
-  badgeLabel: '',
-  selectedThemeIds: [],
-  description: tour?.description || '',
-  overview: '',
-  highlights: tour?.highlights || [],
-  hotelName: '',
-  hotelStars: 4,
-  hotelRoom: '',
-  hotelAmenities: [],
-  tripFacts: EMPTY_TRIP_FACTS,
-  seoTitle: '',
-  metaDescription: '',
-  itinerary: tour?.itinerary || [],
-  inclusions: tour?.inclusions || [],
-  exclusions: tour?.exclusions || [],
-  faqs: tour?.faqs || [],
-});
+const TextListEditor: React.FC<TextListEditorProps> = ({ items, onChange, icon, placeholder, addLabel }) => {
+  const { theme } = useTheme();
+  const { draft, setDraft, add, onKeyDown } = useListDraft(items, onChange);
 
-const toItineraryDay = (day: ItineraryDayItem): ItineraryDay => ({
-  dayNumber: day.dayNumber,
-  title: day.title,
-  description: day.description,
-  transport: day.transport || '',
-  activities: Array.isArray(day.activities) ? day.activities.join(', ') : '',
-  meals: day.meals || '',
-  accommodation: day.stay || '',
-  photos: [...(day.media || [])]
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map((m) => ({ id: m.id, url: m.url })),
-});
+  return (
+    <>
+      <div className="space-y-2 mb-3">
+        {items.map((item, idx) => (
+          <div
+            key={idx}
+            className={`flex items-center justify-between p-2.5 rounded-[4px] border text-xs sm:text-sm font-medium ${
+              theme === 'dark' ? 'bg-slate-800/80 border-slate-700' : 'bg-slate-50 border-slate-200'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {icon}
+              <span>{item}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onChange(items.filter((_, i) => i !== idx))}
+              className="text-slate-400 hover:text-rose-600 p-1"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
 
-const toTourFaq = (faq: PackageFaqItem, index: number): TourFaq => ({
-  id: faq.id || `faq-${index}`,
-  question: faq.question,
-  answer: faq.answer,
-});
-
-const applyPackageDetail = (form: TourFormState, detail: AdminPackageDetail): TourFormState => ({
-  ...form,
-  title: detail.title,
-  slug: detail.slug,
-  subtitle: detail.subtitle || '',
-  destinationId: detail.destination.id,
-  destinationName: detail.destination.name,
-  locationLabel: detail.locationLabel,
-  country: detail.country,
-  category: TOUR_CATEGORY_BY_PACKAGE_CATEGORY[detail.category],
-  travelType: detail.travelType,
-  duration: `${detail.days} Days / ${detail.nights} Nights`,
-  price: Math.round(detail.pricePaise / 100),
-  originalPrice: detail.originalPricePaise ? Math.round(detail.originalPricePaise / 100) : 0,
-  seatsAvailable: detail.seatsAvailable ?? 10,
-  featuredImage: detail.coverImageUrl || '',
-  coverMediaId: detail.coverMediaId,
-  gallery: [...detail.gallery]
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map((g) => ({ id: g.id, url: g.url })),
-  status: TOUR_STATUS_BY_PACKAGE_STATUS[detail.status],
-  isFeatured: detail.isFeatured,
-  featuredRank: detail.featuredRank || 1,
-  badgeLabel: detail.badgeLabel || '',
-  selectedThemeIds: detail.themeIds || [],
-  description: detail.shortDescription,
-  overview: detail.overview,
-  highlights: detail.highlights || [],
-  inclusions: detail.inclusions || [],
-  exclusions: detail.exclusions || [],
-  ...(detail.hotel && {
-    hotelName: detail.hotel.name || '',
-    hotelStars: detail.hotel.stars || 4,
-    hotelRoom: detail.hotel.room || '',
-    hotelAmenities: detail.hotel.amenities || [],
-  }),
-  ...(detail.tripFacts && { tripFacts: toTripFactsForm(detail.tripFacts) }),
-  ...(detail.seo && {
-    seoTitle: detail.seo.title || '',
-    metaDescription: detail.seo.metaDescription || '',
-  }),
-  ...(detail.itinerary && detail.itinerary.length > 0 && {
-    itinerary: detail.itinerary.map(toItineraryDay),
-  }),
-  ...(detail.faqs && detail.faqs.length > 0 && {
-    faqs: detail.faqs.map(toTourFaq),
-  }),
-});
-
-const buildInitialTourForm = (
-  tour: Tour | null,
-  detail: AdminPackageDetail | undefined,
-): TourFormState => {
-  const form = buildTourForm(tour);
-  return detail ? applyPackageDetail(form, detail) : form;
+      <div className="flex gap-2">
+        <input
+          type="text"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder={placeholder}
+          className={`flex-1 p-2 text-xs sm:text-sm rounded-[4px] border outline-none ${fieldTone(theme)}`}
+        />
+        <button
+          type="button"
+          onClick={add}
+          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-[4px] flex items-center gap-1.5 shrink-0"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>{addLabel}</span>
+        </button>
+      </div>
+    </>
+  );
 };
 
-const findDefaultDestination = <T extends { name: string; slug: string }>(
-  destinations: T[] | undefined,
-  preferredName: string,
-): T | undefined => {
-  const preferred = preferredName.toLowerCase();
-  const matching = preferred
-    ? destinations?.find(
-        (d) => d.name.toLowerCase() === preferred || d.slug.toLowerCase() === preferred,
-      )
-    : undefined;
-  return matching ?? destinations?.[0];
-};
+const INCLUSION_TONES = {
+  include: {
+    title: "What's Included (Inclusions)",
+    headerIcon: <CheckCircle2 className="w-5 h-5 text-emerald-500" />,
+    itemIcon: <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />,
+    itemTone: 'bg-emerald-50/50 border-emerald-100',
+    placeholder: 'e.g. Daily buffet breakfast & dinner...',
+    buttonTone: 'bg-emerald-600 hover:bg-emerald-700',
+  },
+  exclude: {
+    title: "What's Excluded (Exclusions)",
+    headerIcon: <XCircle className="w-5 h-5 text-rose-500" />,
+    itemIcon: <X className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />,
+    itemTone: 'bg-rose-50/50 border-rose-100',
+    placeholder: 'e.g. Domestic flights to destination...',
+    buttonTone: 'bg-rose-600 hover:bg-rose-700',
+  },
+} as const;
 
-interface TourPackageEditorModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  tour: Tour | null;
-  packageId?: string | null;
-  onSave?: (tour: Tour) => void;
-  initialTab?: EditorTab;
+interface InclusionListCardProps {
+  kind: keyof typeof INCLUSION_TONES;
+  items: string[];
+  onChange: (items: string[]) => void;
 }
+
+const InclusionListCard: React.FC<InclusionListCardProps> = ({ kind, items, onChange }) => {
+  const { theme } = useTheme();
+  const tone = INCLUSION_TONES[kind];
+  const { draft, setDraft, add, onKeyDown } = useListDraft(items, onChange);
+
+  return (
+    <div
+      className={`p-4 rounded-[4px] border space-y-3 ${
+        theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+      }`}
+    >
+      <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+        {tone.headerIcon}
+        <h4 className="font-semibold text-sm text-slate-900 dark:text-white">{tone.title}</h4>
+      </div>
+
+      <div className="space-y-2 max-h-72 overflow-y-auto">
+        {items.map((item, idx) => (
+          <div
+            key={idx}
+            className={`flex items-start justify-between gap-2 p-2 rounded-[4px] border text-xs ${
+              theme === 'dark' ? 'bg-slate-800/60 border-slate-700' : tone.itemTone
+            }`}
+          >
+            <div className="flex items-start gap-2">
+              {tone.itemIcon}
+              <span className="text-slate-800 dark:text-slate-200 font-medium">{item}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onChange(items.filter((_, i) => i !== idx))}
+              className="text-slate-400 hover:text-rose-600 p-0.5"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex gap-2 pt-2">
+        <input
+          type="text"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder={tone.placeholder}
+          className={`flex-1 p-2 text-xs rounded-[4px] border outline-none ${fieldTone(theme)}`}
+        />
+        <button
+          type="button"
+          onClick={add}
+          className={`px-3 py-2 ${tone.buttonTone} text-white text-xs font-semibold rounded-[4px] shrink-0`}
+        >
+          Add
+        </button>
+      </div>
+    </div>
+  );
+};
 
 interface TourPackageEditorFormProps {
   onClose: () => void;
-  tour: Tour | null;
   packageId: string | null;
   packageDetail: AdminPackageDetail | undefined;
-  onSave?: (tour: Tour) => void;
-  initialTab: EditorTab;
 }
 
-const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
-  onClose,
-  tour,
-  packageId: effectiveId,
-  packageDetail,
-  onSave,
-  initialTab,
-}) => {
+const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({ onClose, packageId, packageDetail }) => {
   const { theme } = useTheme();
-  const [activeTab, setActiveTab] = useState<EditorTab>(initialTab);
+  const [activeTab, setActiveTab] = useState<EditorTab>('basic');
 
   const { data: destinationsData } = useDestinationsQuery();
   const { data: themesData } = useThemesQuery();
+  const destinations = destinationsData ?? [];
 
   const createMutation = useCreatePackageMutation();
   const updateMutation = useUpdatePackageMutation();
 
-  const [initialForm] = useState(() => buildInitialTourForm(tour, packageDetail));
-  const { country, featuredRank, seoTitle, metaDescription } = initialForm;
+  const [initialForm] = useState(() => toTourForm(packageDetail));
+  const [form, setForm] = useState(initialForm);
 
-  const [title, setTitle] = useState(initialForm.title);
-  const [slug, setSlug] = useState(initialForm.slug);
-  const [subtitle, setSubtitle] = useState(initialForm.subtitle);
-  const [selectedDestinationId, setSelectedDestinationId] = useState(initialForm.destinationId);
-  const [locationLabel, setLocationLabel] = useState(initialForm.locationLabel);
-  const [category, setCategory] = useState<Tour['category']>(initialForm.category);
-  const [travelType, setTravelType] = useState<string>(initialForm.travelType);
-  const [duration, setDuration] = useState(initialForm.duration);
-  const [price, setPrice] = useState<number>(initialForm.price);
-  const [originalPrice, setOriginalPrice] = useState<number>(initialForm.originalPrice);
-  const [seatsAvailable, setSeatsAvailable] = useState<number>(initialForm.seatsAvailable);
-  const [featuredImage, setFeaturedImage] = useState(initialForm.featuredImage);
-  const [coverMediaId, setCoverMediaId] = useState<string | null>(initialForm.coverMediaId);
-  const [gallery, setGallery] = useState<GalleryImage[]>(initialForm.gallery);
-  const [status, setStatus] = useState<Tour['status']>(initialForm.status);
-  const [isFeatured, setIsFeatured] = useState(initialForm.isFeatured);
-  const [badgeLabel, setBadgeLabel] = useState(initialForm.badgeLabel);
-  const [selectedThemeIds, setSelectedThemeIds] = useState<string[]>(initialForm.selectedThemeIds);
-
-  const [description, setDescription] = useState(initialForm.description);
-  const [overview, setOverview] = useState(initialForm.overview);
-  const [highlights, setHighlights] = useState<string[]>(initialForm.highlights);
-  const [newHighlightInput, setNewHighlightInput] = useState('');
-
-  const [hotelName, setHotelName] = useState(initialForm.hotelName);
-  const [hotelStars, setHotelStars] = useState(initialForm.hotelStars);
-  const [hotelRoom, setHotelRoom] = useState(initialForm.hotelRoom);
-  const [hotelAmenities, setHotelAmenities] = useState<string[]>(initialForm.hotelAmenities);
-  const [newAmenityInput, setNewAmenityInput] = useState('');
-
-  const [tripFacts, setTripFacts] = useState(initialForm.tripFacts);
-
-
-  const [itinerary, setItinerary] = useState<ItineraryDay[]>(initialForm.itinerary);
   const [expandedDays, setExpandedDays] = useState<Record<number, boolean>>({ 1: true });
-
-  const [inclusions, setInclusions] = useState<string[]>(initialForm.inclusions);
-  const [exclusions, setExclusions] = useState<string[]>(initialForm.exclusions);
-  const [newInclusionInput, setNewInclusionInput] = useState('');
-  const [newExclusionInput, setNewExclusionInput] = useState('');
-
-  const [faqs, setFaqs] = useState<TourFaq[]>(initialForm.faqs);
   const [newFaqQuestion, setNewFaqQuestion] = useState('');
   const [newFaqAnswer, setNewFaqAnswer] = useState('');
-  const [expandedFaqs, setExpandedFaqs] = useState<Record<string, boolean>>({ 'faq-1': true });
+  const [expandedFaqs, setExpandedFaqs] = useState<Record<string, boolean>>({});
 
-  const destinationId =
-    selectedDestinationId ||
-    findDefaultDestination(destinationsData, initialForm.destinationName)?.id ||
-    '';
+  const isEditing = packageId !== null;
+  const isSaving = createMutation.isPending || updateMutation.isPending;
+  const destinationId = form.destinationId || destinations[0]?.id || '';
+  const selectedDestination = destinations.find((dest) => dest.id === destinationId);
+
+  const inputClass = `w-full p-2.5 text-sm rounded-[4px] border outline-none ${fieldTone(theme)}`;
+  const selectClass = `w-full p-2.5 text-sm rounded-[4px] border outline-none font-semibold cursor-pointer ${fieldTone(theme)}`;
+  const priceInputClass = `w-full pl-8 pr-3 py-2.5 text-sm rounded-[4px] border outline-none font-semibold ${fieldTone(theme)}`;
+  const descriptionClass = `w-full p-3 text-sm rounded-[4px] border outline-none leading-relaxed ${focusFieldTone(theme)}`;
+  const compactFieldClass = `w-full p-2 text-xs sm:text-sm rounded-[4px] border outline-none ${fieldTone(theme)}`;
+
+  const updateForm = (patch: Partial<TourFormState>) => setForm((prev) => ({ ...prev, ...patch }));
+
+  const updateDay = (idx: number, patch: Partial<ItineraryDay>) =>
+    setForm((prev) => ({
+      ...prev,
+      itinerary: prev.itinerary.map((day, i) => (i === idx ? { ...day, ...patch } : day)),
+    }));
 
   const toggleDayExpand = (dayNum: number) => {
     setExpandedDays((prev) => ({ ...prev, [dayNum]: !prev[dayNum] }));
   };
 
-  const handleAddHighlight = () => {
-    if (!newHighlightInput.trim()) return;
-    setHighlights([...highlights, newHighlightInput.trim()]);
-    setNewHighlightInput('');
-  };
-
-  const handleRemoveHighlight = (idx: number) => {
-    setHighlights(highlights.filter((_, i) => i !== idx));
-  };
-
-  const handleAddAmenity = () => {
-    if (!newAmenityInput.trim()) return;
-    setHotelAmenities([...hotelAmenities, newAmenityInput.trim()]);
-    setNewAmenityInput('');
-  };
-
-  const handleRemoveAmenity = (idx: number) => {
-    setHotelAmenities(hotelAmenities.filter((_, i) => i !== idx));
-  };
-
   const handleAddDay = () => {
-    const nextDayNum = itinerary.length + 1;
+    const nextDayNum = form.itinerary.length + 1;
     const newDay: ItineraryDay = {
       dayNumber: nextDayNum,
       title: '',
@@ -404,40 +506,16 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
       accommodation: '',
       photos: [],
     };
-    setItinerary([...itinerary, newDay]);
+    updateForm({ itinerary: [...form.itinerary, newDay] });
     setExpandedDays((prev) => ({ ...prev, [nextDayNum]: true }));
   };
 
-  const handleUpdateDay = (idx: number, updatedFields: Partial<ItineraryDay>) => {
-    setItinerary(
-      itinerary.map((day, i) => (i === idx ? { ...day, ...updatedFields } : day))
-    );
-  };
-
   const handleRemoveDay = (dayNum: number) => {
-    const filtered = itinerary.filter((d) => d.dayNumber !== dayNum);
-    const renumbered = filtered.map((d, i) => ({ ...d, dayNumber: i + 1 }));
-    setItinerary(renumbered);
-  };
-
-  const handleAddInclusion = () => {
-    if (!newInclusionInput.trim()) return;
-    setInclusions([...inclusions, newInclusionInput.trim()]);
-    setNewInclusionInput('');
-  };
-
-  const handleRemoveInclusion = (idx: number) => {
-    setInclusions(inclusions.filter((_, i) => i !== idx));
-  };
-
-  const handleAddExclusion = () => {
-    if (!newExclusionInput.trim()) return;
-    setExclusions([...exclusions, newExclusionInput.trim()]);
-    setNewExclusionInput('');
-  };
-
-  const handleRemoveExclusion = (idx: number) => {
-    setExclusions(exclusions.filter((_, i) => i !== idx));
+    updateForm({
+      itinerary: form.itinerary
+        .filter((d) => d.dayNumber !== dayNum)
+        .map((d, i) => ({ ...d, dayNumber: i + 1 })),
+    });
   };
 
   const handleAddFaq = () => {
@@ -447,75 +525,79 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
       question: newFaqQuestion.trim(),
       answer: newFaqAnswer.trim(),
     };
-    setFaqs([...faqs, newFaq]);
+    updateForm({ faqs: [...form.faqs, newFaq] });
     setNewFaqQuestion('');
     setNewFaqAnswer('');
     setExpandedFaqs((prev) => ({ ...prev, [newFaq.id]: true }));
   };
 
   const handleRemoveFaq = (id: string) => {
-    setFaqs(faqs.filter((f) => f.id !== id));
+    updateForm({ faqs: form.faqs.filter((f) => f.id !== id) });
   };
 
-  const handleSaveAll = (e?: React.FormEvent) => {
-    if (e && e.preventDefault) e.preventDefault();
+  const toggleTheme = (themeId: string) => {
+    updateForm({
+      themeIds: form.themeIds.includes(themeId)
+        ? form.themeIds.filter((id) => id !== themeId)
+        : [...form.themeIds, themeId],
+    });
+  };
 
-    const selectedDest = destinationsData?.find((d) => d.id === destinationId);
-    const daysMatch = duration.match(/(\d+)\s*Days?/i)?.[1];
-    const nightsMatch = duration.match(/(\d+)\s*Nights?/i)?.[1];
-    const parsedDays = daysMatch ? parseInt(daysMatch, 10) : 0;
-    const parsedNights = nightsMatch ? parseInt(nightsMatch, 10) : Math.max(0, parsedDays - 1);
+  const handleSaveAll = () => {
+    const { days, nights } = parseDuration(form.duration);
+    const price = Number(form.price);
+    const originalPrice = Number(form.originalPrice) || 0;
 
     const validationError = findPackageFormError({
-      title,
-      hasDestination: Boolean(selectedDest),
-      days: parsedDays,
-      nights: parsedNights,
-      price: Number(price),
-      originalPrice: Number(originalPrice) || 0,
-      description,
-      overview,
-      hasCover: Boolean(coverMediaId),
-      itinerary,
-      faqs,
+      title: form.title,
+      hasDestination: Boolean(selectedDestination),
+      days,
+      nights,
+      price,
+      originalPrice,
+      description: form.description,
+      overview: form.overview,
+      hasCover: Boolean(form.coverMediaId),
+      itinerary: form.itinerary,
+      faqs: form.faqs,
     });
-    if (validationError || !selectedDest) {
+    if (validationError || !selectedDestination) {
       toast.error(validationError ?? 'Please select a destination.');
       return;
     }
 
     const payload: CreatePackageInput = {
-      title: title.trim(),
-      slug: slug.trim() || undefined,
-      subtitle: subtitle.trim() || undefined,
-      destinationId: selectedDest.id,
-      locationLabel: locationLabel.trim() || `${selectedDest.name}, ${country}`,
-      country: country.trim() || 'India',
-      days: parsedDays,
-      nights: parsedNights,
-      travelType: toTravelType(travelType),
-      category: toPackageCategory(category),
-      pricePaise: Math.round(Number(price) * 100),
-      originalPricePaise: originalPrice ? Math.round(Number(originalPrice) * 100) : null,
-      seatsAvailable: Number(seatsAvailable) || 10,
-      status: toPackageStatus(status),
-      isFeatured,
-      featuredRank: isFeatured ? Number(featuredRank) : null,
-      badgeLabel: badgeLabel.trim() || null,
-      shortDescription: description.trim(),
-      overview: overview.trim(),
-      highlights: highlights.filter(Boolean),
-      inclusions: inclusions.filter(Boolean),
-      exclusions: exclusions.filter(Boolean),
-      hotelName: hotelName.trim() || null,
-      hotelStars: Number(hotelStars) || null,
-      hotelRoom: hotelRoom.trim() || null,
-      hotelAmenities: hotelAmenities.filter(Boolean),
-      tripFacts: toTripFactsPayload(tripFacts),
-      coverMediaId,
-      galleryMediaIds: gallery.map((image) => image.id),
-      themeIds: selectedThemeIds,
-      itinerary: itinerary.map((d) => ({
+      title: form.title.trim(),
+      slug: form.slug.trim() || undefined,
+      subtitle: form.subtitle.trim() || undefined,
+      destinationId: selectedDestination.id,
+      locationLabel: form.locationLabel.trim() || `${selectedDestination.name}, ${selectedDestination.country}`,
+      country: selectedDestination.country || undefined,
+      days,
+      nights,
+      travelType: form.travelType,
+      category: form.category,
+      pricePaise: Math.round(price * 100),
+      originalPricePaise: originalPrice ? Math.round(originalPrice * 100) : null,
+      seatsAvailable: Number(form.seatsAvailable) || 10,
+      status: form.status,
+      isFeatured: form.isFeatured,
+      featuredRank: form.isFeatured ? Number(form.featuredRank) : null,
+      badgeLabel: form.badgeLabel.trim() || null,
+      shortDescription: form.description.trim(),
+      overview: form.overview.trim(),
+      highlights: form.highlights.filter(Boolean),
+      inclusions: form.inclusions.filter(Boolean),
+      exclusions: form.exclusions.filter(Boolean),
+      hotelName: form.hotelName.trim() || null,
+      hotelStars: Number(form.hotelStars) || null,
+      hotelRoom: form.hotelRoom.trim() || null,
+      hotelAmenities: form.hotelAmenities.filter(Boolean),
+      tripFacts: toTripFactsPayload(form.tripFacts),
+      coverMediaId: form.coverMediaId,
+      galleryMediaIds: form.gallery.map((image) => image.id),
+      themeIds: form.themeIds,
+      itinerary: form.itinerary.map((d) => ({
         dayNumber: d.dayNumber,
         title: d.title,
         description: d.description,
@@ -525,65 +607,48 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
         activities: d.activities
           ? d.activities.split(',').map((s) => s.trim()).filter(Boolean)
           : [],
-        mediaIds: (d.photos || []).map((photo) => photo.id),
+        mediaIds: (d.photos ?? []).map((photo) => photo.id),
       })),
-      faqs: faqs.map((f, idx) => ({
+      faqs: form.faqs.map((f, idx) => ({
         question: f.question,
         answer: f.answer,
         sortOrder: idx + 1,
       })),
-      seoTitle: seoTitle.trim() || null,
-      metaDescription: metaDescription.trim() || null,
+      seoTitle: form.seoTitle.trim() || null,
+      metaDescription: form.metaDescription.trim() || null,
     };
 
-    const handleSaved = () => {
-      if (onSave) {
-        onSave({
-          id: effectiveId || `TR-${Date.now().toString().slice(-4)}`,
-          title: title.trim(),
-          destination: selectedDest.name,
-          country,
-          duration: `${parsedDays} Days / ${parsedNights} Nights`,
-          price: Number(price),
-          rating: 5,
-          reviewsCount: 0,
-          featuredImage,
-          category,
-          status,
-          seatsAvailable: Number(seatsAvailable),
-          description,
-          highlights,
-          itinerary,
-          inclusions,
-          exclusions,
-          faqs,
-        });
-      }
-
+    const handleSaved = (message: string) => () => {
+      toast.success(message);
       onClose();
     };
 
-    if (effectiveId) {
+    if (packageId) {
       updateMutation.mutate(
-        { id: effectiveId, input: payload },
-        {
-          onSuccess: () => {
-            toast.success('Tour package updated successfully');
-            handleSaved();
-          },
-        },
+        { id: packageId, input: payload },
+        { onSuccess: handleSaved('Tour package updated successfully') },
       );
     } else {
-      createMutation.mutate(payload, {
-        onSuccess: () => {
-          toast.success('Tour package created successfully');
-          handleSaved();
-        },
-      });
+      createMutation.mutate(payload, { onSuccess: handleSaved('Tour package created successfully') });
     }
   };
 
-  const isSaving = createMutation.isPending || updateMutation.isPending;
+  const tabs: { key: EditorTab; label: string; icon: React.ReactNode }[] = [
+    { key: 'basic', label: 'Destination & Details', icon: <MapPin className="w-3.5 h-3.5" /> },
+    { key: 'about', label: 'About Tour & Highlights', icon: <FileText className="w-3.5 h-3.5" /> },
+    {
+      key: 'itinerary',
+      label: `Day-by-Day Itinerary (${form.itinerary.length} Days)`,
+      icon: <Calendar className="w-3.5 h-3.5" />,
+    },
+    { key: 'includes', label: 'Includes & Excludes', icon: <CheckCircle2 className="w-3.5 h-3.5" /> },
+    { key: 'faqs', label: `Tour FAQs (${form.faqs.length})`, icon: <HelpCircle className="w-3.5 h-3.5" /> },
+  ];
+
+  const saveLabel = (editLabel: string) => {
+    if (isSaving) return 'Saving...';
+    return isEditing ? editLabel : 'Publish Tour Package';
+  };
 
   return (
     <div className="space-y-4">
@@ -599,18 +664,19 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
           </button>
           <span className="text-slate-400">/</span>
           <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[320px]">
-            {title || 'New Tour Package'}
+            {isEditing ? initialForm.title : 'New Tour Package'}
           </span>
         </div>
 
         <div className="flex items-center gap-2">
           <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as 'Published' | 'Draft')}
+            value={form.status}
+            onChange={(e) => updateForm({ status: pickOption(STATUS_OPTIONS, e.target.value, form.status) })}
             className="text-xs font-semibold px-2.5 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 outline-none cursor-pointer"
           >
-            <option value="Published">● Published</option>
-            <option value="Draft">○ Draft</option>
+            <option value="published">● Published</option>
+            <option value="draft">○ Draft</option>
+            {form.status === 'archived' && <option value="archived">○ Archived</option>}
           </select>
 
           <button
@@ -628,20 +694,20 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
             className="px-5 py-1.5 text-xs font-semibold rounded-[4px] bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Check className="w-4 h-4" />
-            <span>{isSaving ? 'Saving...' : effectiveId ? 'Save Changes' : 'Create Tour Package'}</span>
+            <span>{saveLabel('Save Changes')}</span>
           </button>
         </div>
       </div>
 
       <div
-        className={`w-full rounded-[4px] border shadow-xs overflow-hidden ${theme === 'dark'
-          ? 'bg-slate-900 border-slate-800 text-slate-100'
-          : 'bg-white border-slate-200 text-slate-900'
-          }`}
+        className={`w-full rounded-[4px] border shadow-xs overflow-hidden ${
+          theme === 'dark' ? 'bg-slate-900 border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900'
+        }`}
       >
         <div
-          className={`px-5 py-4 border-b flex items-center justify-between shrink-0 ${theme === 'dark' ? 'border-slate-800 bg-slate-900/90' : 'border-slate-200 bg-slate-50/90'
-            }`}
+          className={`px-5 py-4 border-b flex items-center justify-between shrink-0 ${
+            theme === 'dark' ? 'border-slate-800 bg-slate-900/90' : 'border-slate-200 bg-slate-50/90'
+          }`}
         >
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-[4px] bg-blue-600 text-white flex items-center justify-center shrink-0">
@@ -649,78 +715,35 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white">
-                {effectiveId ? `Edit Package: ${title}` : 'Add New Tour Package'}
+                {isEditing ? `Edit Package: ${initialForm.title}` : 'Add New Tour Package'}
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Configure itinerary, inclusions/exclusions, hotel & comprehensive descriptions
+                Configure itinerary, inclusions/exclusions, FAQs & comprehensive descriptions
               </p>
             </div>
           </div>
         </div>
 
         <div
-          className={`flex items-center gap-1 px-4 border-b overflow-x-auto shrink-0 select-none ${theme === 'dark' ? 'border-slate-800 bg-slate-950/40' : 'border-slate-200 bg-slate-100/60'
-            }`}
+          className={`flex items-center gap-1 px-4 border-b overflow-x-auto shrink-0 select-none ${
+            theme === 'dark' ? 'border-slate-800 bg-slate-950/40' : 'border-slate-200 bg-slate-100/60'
+          }`}
         >
-          <button
-            type="button"
-            onClick={() => setActiveTab('basic')}
-            className={`px-3.5 py-2.5 text-xs font-semibold border-b-2 whitespace-nowrap transition-colors flex items-center gap-1.5 ${activeTab === 'basic'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          {tabs.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`px-3.5 py-2.5 text-xs font-semibold border-b-2 whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+                activeTab === tab.key
+                  ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
-          >
-            <MapPin className="w-3.5 h-3.5" />
-            <span>Destination & Details</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('about')}
-            className={`px-3.5 py-2.5 text-xs font-semibold border-b-2 whitespace-nowrap transition-colors flex items-center gap-1.5 ${activeTab === 'about'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Overview, Hotel & Facts</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('itinerary')}
-            className={`px-3.5 py-2.5 text-xs font-semibold border-b-2 whitespace-nowrap transition-colors flex items-center gap-1.5 ${activeTab === 'itinerary'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-          >
-            <Calendar className="w-3.5 h-3.5" />
-            <span>Day-by-Day Itinerary ({itinerary.length} Days)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('includes')}
-            className={`px-3.5 py-2.5 text-xs font-semibold border-b-2 whitespace-nowrap transition-colors flex items-center gap-1.5 ${activeTab === 'includes'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-          >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Includes & Excludes</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('faqs')}
-            className={`px-3.5 py-2.5 text-xs font-semibold border-b-2 whitespace-nowrap transition-colors flex items-center gap-1.5 ${activeTab === 'faqs'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-          >
-            <HelpCircle className="w-3.5 h-3.5" />
-            <span>Tour FAQs ({faqs.length})</span>
-          </button>
+            >
+              {tab.icon}
+              <span>{tab.label}</span>
+            </button>
+          ))}
         </div>
 
         <div className="flex-1 p-5 overflow-y-auto space-y-5">
@@ -728,267 +751,224 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Tour Package Title *
-                  </label>
+                  <label className={LABEL_CLASS}>Tour Package Title *</label>
                   <input
                     type="text"
                     required
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
+                    value={form.title}
+                    onChange={(e) => updateForm({ title: e.target.value })}
                     placeholder="e.g. Andaman Havelock Scuba & Radhanagar Sunset Cruise"
-                    className={`w-full p-2.5 text-sm rounded-[4px] border outline-none font-medium ${theme === 'dark'
-                      ? 'bg-slate-800 border-slate-700 text-white focus:border-blue-500'
-                      : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-blue-600'
-                      }`}
+                    className={`w-full p-2.5 text-sm rounded-[4px] border outline-none font-medium ${focusFieldTone(theme)}`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Custom Slug (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={slug}
-                    onChange={(e) => setSlug(e.target.value)}
-                    placeholder="Auto-generated from title if blank"
-                    className={`w-full p-2.5 text-sm rounded-[4px] border outline-none ${theme === 'dark'
-                      ? 'bg-slate-800 border-slate-700 text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                      }`}
-                  />
+                  <label className={LABEL_CLASS}>Destination Territory *</label>
+                  <div className="relative">
+                    <select
+                      value={destinationId}
+                      onChange={(e) => updateForm({ destinationId: e.target.value })}
+                      className={selectClass}
+                    >
+                      {destinations.map((dest) => (
+                        <option key={dest.id} value={dest.id}>
+                          {dest.name} Territory
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Subtitle (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={subtitle}
-                    onChange={(e) => setSubtitle(e.target.value)}
-                    placeholder="Short catchy tag line"
-                    className={`w-full p-2.5 text-sm rounded-[4px] border outline-none ${theme === 'dark'
-                      ? 'bg-slate-800 border-slate-700 text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                      }`}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Destination Territory *
-                  </label>
+                  <label className={LABEL_CLASS}>Tour Category *</label>
                   <select
-                    value={destinationId}
-                    onChange={(e) => setSelectedDestinationId(e.target.value)}
-                    className={`w-full p-2.5 text-sm rounded-[4px] border outline-none font-semibold cursor-pointer ${theme === 'dark'
-                      ? 'bg-slate-800 border-slate-700 text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                      }`}
+                    value={form.category}
+                    onChange={(e) =>
+                      updateForm({ category: pickOption(CATEGORY_OPTIONS, e.target.value, form.category) })
+                    }
+                    className={selectClass}
                   >
-                    {(destinationsData || []).map((dest) => (
-                      <option key={dest.id} value={dest.id}>
-                        {dest.name} ({dest.region})
+                    {CATEGORY_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Location Label *
-                  </label>
+                  <label className={LABEL_CLASS}>Country / Region</label>
+                  <input type="text" readOnly value={selectedDestination?.country ?? ''} className={inputClass} />
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>Tour Duration</label>
                   <input
                     type="text"
-                    value={locationLabel}
-                    onChange={(e) => setLocationLabel(e.target.value)}
-                    placeholder="e.g. Port Blair & Havelock Island, Andaman"
-                    className={`w-full p-2.5 text-sm rounded-[4px] border outline-none ${theme === 'dark'
-                      ? 'bg-slate-800 border-slate-700 text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                      }`}
+                    value={form.duration}
+                    onChange={(e) => updateForm({ duration: e.target.value })}
+                    placeholder="e.g. 7 Days / 6 Nights"
+                    className={inputClass}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Tour Category *
-                  </label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value as Tour['category'])}
-                    className={`w-full p-2.5 text-sm rounded-[4px] border outline-none font-semibold cursor-pointer ${theme === 'dark'
-                      ? 'bg-slate-800 border-slate-700 text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                      }`}
-                  >
-                    <option value="Luxury">Luxury Premium</option>
-                    <option value="Honeymoon">Honeymoon Romantic</option>
-                    <option value="Adventure">Adventure & Trek</option>
-                    <option value="Cultural">Cultural Heritage</option>
-                    <option value="Family">Family Vacation</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Travel Type *
-                  </label>
-                  <select
-                    value={travelType}
-                    onChange={(e) => setTravelType(e.target.value)}
-                    className={`w-full p-2.5 text-sm rounded-[4px] border outline-none font-semibold cursor-pointer ${theme === 'dark'
-                      ? 'bg-slate-800 border-slate-700 text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                      }`}
-                  >
-                    <option value="couple">Couple</option>
-                    <option value="family">Family</option>
-                    <option value="honeymoon">Honeymoon</option>
-                    <option value="leisure">Leisure</option>
-                    <option value="adventure">Adventure</option>
-                    <option value="group">Group</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Tour Duration
-                  </label>
-                  <input
-                    type="text"
-                    value={duration}
-                    onChange={(e) => setDuration(e.target.value)}
-                    placeholder="e.g. 6 Days / 5 Nights"
-                    className={`w-full p-2.5 text-sm rounded-[4px] border outline-none ${theme === 'dark'
-                      ? 'bg-slate-800 border-slate-700 text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                      }`}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Price per Guest (₹ INR) *
-                  </label>
+                  <label className={LABEL_CLASS}>Price per Guest (₹ INR)</label>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">₹</span>
                     <input
                       type="number"
-                      value={price}
-                      onChange={(e) => setPrice(Number(e.target.value))}
-                      className={`w-full pl-8 pr-3 py-2.5 text-sm rounded-[4px] border outline-none font-semibold ${theme === 'dark'
-                        ? 'bg-slate-800 border-slate-700 text-white'
-                        : 'bg-slate-50 border-slate-200 text-slate-900'
-                        }`}
+                      value={form.price}
+                      onChange={(e) => updateForm({ price: Number(e.target.value) })}
+                      className={priceInputClass}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Original Strike Price (₹ INR)
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">₹</span>
-                    <input
-                      type="number"
-                      value={originalPrice || ''}
-                      onChange={(e) => setOriginalPrice(Number(e.target.value))}
-                      placeholder="Optional crossed out price"
-                      className={`w-full pl-8 pr-3 py-2.5 text-sm rounded-[4px] border outline-none font-semibold ${theme === 'dark'
-                        ? 'bg-slate-800 border-slate-700 text-white'
-                        : 'bg-slate-50 border-slate-200 text-slate-900'
-                        }`}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Available Seats
-                  </label>
+                  <label className={LABEL_CLASS}>Available Seats</label>
                   <input
                     type="number"
-                    value={seatsAvailable}
-                    onChange={(e) => setSeatsAvailable(Number(e.target.value))}
-                    className={`w-full p-2.5 text-sm rounded-[4px] border outline-none ${theme === 'dark'
-                      ? 'bg-slate-800 border-slate-700 text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                      }`}
+                    value={form.seatsAvailable}
+                    onChange={(e) => updateForm({ seatsAvailable: Number(e.target.value) })}
+                    className={inputClass}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Badge Label
-                  </label>
+                  <label className={LABEL_CLASS}>Publication Status</label>
+                  <select
+                    value={form.status}
+                    onChange={(e) => updateForm({ status: pickOption(STATUS_OPTIONS, e.target.value, form.status) })}
+                    className={selectClass}
+                  >
+                    {STATUS_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>Travel Type *</label>
+                  <select
+                    value={form.travelType}
+                    onChange={(e) =>
+                      updateForm({ travelType: pickOption(TRAVEL_TYPE_OPTIONS, e.target.value, form.travelType) })
+                    }
+                    className={selectClass}
+                  >
+                    {TRAVEL_TYPE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>Location Label</label>
                   <input
                     type="text"
-                    value={badgeLabel}
-                    onChange={(e) => setBadgeLabel(e.target.value)}
-                    placeholder="e.g. Bestseller, Couple Special"
-                    className={`w-full p-2.5 text-sm rounded-[4px] border outline-none ${theme === 'dark'
-                      ? 'bg-slate-800 border-slate-700 text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                      }`}
+                    value={form.locationLabel}
+                    onChange={(e) => updateForm({ locationLabel: e.target.value })}
+                    placeholder="e.g. Port Blair & Havelock Island, Andaman"
+                    className={inputClass}
                   />
                 </div>
 
-                <div className="flex items-center gap-3 pt-6">
+                <div>
+                  <label className={LABEL_CLASS}>Original Strike Price (₹ INR)</label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">₹</span>
+                    <input
+                      type="number"
+                      value={form.originalPrice || ''}
+                      onChange={(e) => updateForm({ originalPrice: Number(e.target.value) })}
+                      placeholder="Optional crossed out price"
+                      className={priceInputClass}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>Subtitle</label>
                   <input
-                    type="checkbox"
-                    id="isFeaturedToggle"
-                    checked={isFeatured}
-                    onChange={(e) => setIsFeatured(e.target.checked)}
-                    className="w-4 h-4 rounded text-blue-600 cursor-pointer"
+                    type="text"
+                    value={form.subtitle}
+                    onChange={(e) => updateForm({ subtitle: e.target.value })}
+                    placeholder="Short catchy tag line"
+                    className={inputClass}
                   />
-                  <label htmlFor="isFeaturedToggle" className="text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
-                    Feature on Home & Catalog Bento Grid
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>Custom Slug</label>
+                  <input
+                    type="text"
+                    value={form.slug}
+                    onChange={(e) => updateForm({ slug: e.target.value })}
+                    placeholder="Auto-generated from title if blank"
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>Badge Label</label>
+                  <input
+                    type="text"
+                    value={form.badgeLabel}
+                    onChange={(e) => updateForm({ badgeLabel: e.target.value })}
+                    placeholder="e.g. Bestseller, Couple Special"
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>Homepage Feature</label>
+                  <label className={`flex items-center gap-2.5 p-2.5 text-sm rounded-[4px] border cursor-pointer ${fieldTone(theme)}`}>
+                    <input
+                      type="checkbox"
+                      checked={form.isFeatured}
+                      onChange={(e) => updateForm({ isFeatured: e.target.checked })}
+                      className="w-4 h-4 rounded text-blue-600 cursor-pointer"
+                    />
+                    <span className="font-medium">Feature on Home & Catalog Bento Grid</span>
                   </label>
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Associated Travel Themes
-                  </label>
+                  <label className={LABEL_CLASS}>Associated Travel Themes</label>
                   <div className="flex flex-wrap gap-2">
-                    {(themesData || []).map((t) => {
-                      const isSelected = selectedThemeIds.includes(t.id);
-                      return (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => {
-                            if (isSelected) {
-                              setSelectedThemeIds(selectedThemeIds.filter((id) => id !== t.id));
-                            } else {
-                              setSelectedThemeIds([...selectedThemeIds, t.id]);
-                            }
-                          }}
-                          className={`px-3 py-1 rounded-[4px] text-xs font-semibold border transition-colors cursor-pointer ${
-                            isSelected
-                              ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                              : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400'
-                          }`}
-                        >
-                          {t.name}
-                        </button>
-                      );
-                    })}
+                    {(themesData ?? []).map((travelTheme) => (
+                      <button
+                        key={travelTheme.id}
+                        type="button"
+                        onClick={() => toggleTheme(travelTheme.id)}
+                        className={`px-3 py-1 rounded-[4px] text-xs font-semibold border transition-colors cursor-pointer ${
+                          form.themeIds.includes(travelTheme.id)
+                            ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+                            : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400'
+                        }`}
+                      >
+                        {travelTheme.name}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
                 <div className="md:col-span-2">
                   <ImageUploadField
                     label="Featured Cover Image *"
-                    value={featuredImage}
-                    onChange={(url, mediaId) => {
-                      setFeaturedImage(url);
-                      setCoverMediaId(url ? (mediaId ?? coverMediaId) : null);
-                    }}
+                    value={form.featuredImage}
+                    onChange={(url, mediaId) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        featuredImage: url,
+                        coverMediaId: url ? (mediaId ?? prev.coverMediaId) : null,
+                      }))
+                    }
                     aspectRatio="16/9"
                     placeholder="Choose Cover Image or Drag & Drop"
                   />
@@ -997,8 +977,8 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
                 <div className="md:col-span-2">
                   <ImageGalleryField
                     label="Gallery Photos"
-                    images={gallery}
-                    onChange={setGallery}
+                    images={form.gallery}
+                    onChange={(gallery) => updateForm({ gallery })}
                     purpose="package"
                     maxImages={12}
                   />
@@ -1010,167 +990,95 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
           {activeTab === 'about' && (
             <div className="space-y-5">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                  Short Description (Card previews)
-                </label>
-                <textarea
-                  rows={2}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Short 1-2 sentence preview..."
-                  className={`w-full p-2.5 text-sm rounded-[4px] border outline-none leading-relaxed ${theme === 'dark'
-                    ? 'bg-slate-800 border-slate-700 text-white focus:border-blue-500'
-                    : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-blue-600'
-                    }`}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                  Comprehensive Overview (Full detail page)
-                </label>
+                <label className={LABEL_CLASS}>About Tour Description (Comprehensive Overview)</label>
                 <textarea
                   rows={4}
-                  value={overview}
-                  onChange={(e) => setOverview(e.target.value)}
-                  placeholder="Detailed multi-paragraph description..."
-                  className={`w-full p-2.5 text-sm rounded-[4px] border outline-none leading-relaxed ${theme === 'dark'
-                    ? 'bg-slate-800 border-slate-700 text-white focus:border-blue-500'
-                    : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-blue-600'
-                    }`}
+                  value={form.overview}
+                  onChange={(e) => updateForm({ overview: e.target.value })}
+                  placeholder="Describe the experience, scenery, accommodations, and unique travel highlights..."
+                  className={descriptionClass}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                  Tour Key Highlights Bullet Points
-                </label>
-                <div className="space-y-2 mb-3">
-                  {highlights.map((h, idx) => (
-                    <div
-                      key={idx}
-                      className={`flex items-center justify-between p-2.5 rounded-[4px] border text-xs sm:text-sm font-medium ${theme === 'dark' ? 'bg-slate-800/80 border-slate-700' : 'bg-slate-50 border-slate-200'
-                        }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
-                        <span>{h}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveHighlight(idx)}
-                        className="text-slate-400 hover:text-rose-600 p-1"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={newHighlightInput}
-                    onChange={(e) => setNewHighlightInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleAddHighlight();
-                      }
-                    }}
-                    placeholder="Add a new highlight..."
-                    className={`flex-1 p-2 text-xs sm:text-sm rounded-[4px] border outline-none ${theme === 'dark'
-                      ? 'bg-slate-800 border-slate-700 text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                      }`}
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddHighlight}
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-[4px] flex items-center gap-1.5 shrink-0"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add Highlight</span>
-                  </button>
-                </div>
+                <label className={LABEL_CLASS}>Short Description (Card Preview)</label>
+                <textarea
+                  rows={2}
+                  value={form.description}
+                  onChange={(e) => updateForm({ description: e.target.value })}
+                  placeholder="A one or two sentence summary shown on package cards..."
+                  className={descriptionClass}
+                />
               </div>
 
-              <div className="p-4 rounded-[4px] border border-slate-200 dark:border-slate-800 space-y-4">
-                <h4 className="font-semibold text-xs uppercase tracking-wider text-slate-500">
-                  Hotel & Accommodation Details
-                </h4>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <label className={LABEL_CLASS}>Tour Key Highlights Bullet Points</label>
+                <TextListEditor
+                  items={form.highlights}
+                  onChange={(highlights) => updateForm({ highlights })}
+                  icon={<Sparkles className="w-4 h-4 text-blue-600 shrink-0" />}
+                  placeholder="Add a new highlight (e.g. Scuba diving with certified PADI divemasters)..."
+                  addLabel="Add Highlight"
+                />
+              </div>
+
+              <div className={SECTION_CLASS}>
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Hotel & Accommodation Details</h3>
+                  <p className="text-xs text-slate-500">
+                    Hotel name, star rating, room category & amenities shown on the package page
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-slate-500 mb-1">Hotel Name</label>
+                    <label className={LABEL_CLASS}>Hotel Name</label>
                     <input
                       type="text"
-                      value={hotelName}
-                      onChange={(e) => setHotelName(e.target.value)}
+                      value={form.hotelName}
+                      onChange={(e) => updateForm({ hotelName: e.target.value })}
                       placeholder="e.g. Sea Shell Resort & Spa"
-                      className={`w-full p-2 text-xs rounded-[4px] border outline-none ${theme === 'dark' ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
+                      className={inputClass}
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-500 mb-1">Stars (1-5)</label>
+                    <label className={LABEL_CLASS}>Hotel Stars (1-5)</label>
                     <input
                       type="number"
                       min={1}
                       max={5}
-                      value={hotelStars}
-                      onChange={(e) => setHotelStars(Number(e.target.value))}
-                      className={`w-full p-2 text-xs rounded-[4px] border outline-none ${theme === 'dark' ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
+                      value={form.hotelStars}
+                      onChange={(e) => updateForm({ hotelStars: Number(e.target.value) })}
+                      className={inputClass}
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-500 mb-1">Room Category</label>
+                    <label className={LABEL_CLASS}>Room Category</label>
                     <input
                       type="text"
-                      value={hotelRoom}
-                      onChange={(e) => setHotelRoom(e.target.value)}
+                      value={form.hotelRoom}
+                      onChange={(e) => updateForm({ hotelRoom: e.target.value })}
                       placeholder="e.g. Deluxe Ocean View Villa"
-                      className={`w-full p-2 text-xs rounded-[4px] border outline-none ${theme === 'dark' ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
+                      className={inputClass}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-500 mb-1">Hotel Amenities</label>
-                  <div className="flex flex-wrap gap-1.5 mb-2">
-                    {hotelAmenities.map((amenity, idx) => (
-                      <span key={idx} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] text-xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                        {amenity}
-                        <button type="button" onClick={() => handleRemoveAmenity(idx)} className="text-slate-400 hover:text-rose-500">
-                          <X className="w-3 h-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={newAmenityInput}
-                      onChange={(e) => setNewAmenityInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleAddAmenity();
-                        }
-                      }}
-                      placeholder="Add amenity (e.g. Swimming Pool, Free Wi-Fi, Spa)..."
-                      className={`flex-1 p-2 text-xs rounded-[4px] border outline-none ${theme === 'dark' ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddAmenity}
-                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-[4px]"
-                    >
-                      Add
-                    </button>
-                  </div>
+                  <label className={LABEL_CLASS}>Hotel Amenities</label>
+                  <TextListEditor
+                    items={form.hotelAmenities}
+                    onChange={(hotelAmenities) => updateForm({ hotelAmenities })}
+                    icon={<Building className="w-4 h-4 text-blue-600 shrink-0" />}
+                    placeholder="Add amenity (e.g. Swimming Pool, Free Wi-Fi, Spa)..."
+                    addLabel="Add Amenity"
+                  />
                 </div>
               </div>
 
-              <TripFactsFields value={tripFacts} onChange={setTripFacts} />
+              <div className={SECTION_CLASS}>
+                <TripFactsFields value={form.tripFacts} onChange={(tripFacts) => updateForm({ tripFacts })} />
+              </div>
             </div>
           )}
 
@@ -1182,13 +1090,13 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
                     Detailed Day-by-Day Itinerary Builder
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Configure day titles, descriptions, transport, activities, meals & accommodations
+                    Configure day titles, descriptions, transport, activities, meals, accommodations & photo highlights
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleAddDay}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-[4px] shadow-sm transition-colors cursor-pointer"
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-[4px] shadow-sm transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add Next Day</span>
@@ -1196,46 +1104,50 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
               </div>
 
               <div className="space-y-4">
-                {itinerary.map((day, idx) => {
+                {form.itinerary.map((day, idx) => {
                   const isExpanded = expandedDays[day.dayNumber] ?? true;
                   return (
                     <div
                       key={day.dayNumber}
-                      className={`rounded-[4px] border transition-all ${theme === 'dark'
-                        ? 'bg-slate-900 border-slate-800'
-                        : 'bg-white border-slate-200'
-                        }`}
+                      className={`rounded-[4px] border transition-all ${
+                        theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+                      }`}
                     >
                       <div
                         onClick={() => toggleDayExpand(day.dayNumber)}
-                        className={`p-3.5 flex items-center justify-between cursor-pointer border-b transition-colors select-none ${theme === 'dark'
-                          ? 'border-slate-800 bg-slate-800/40 hover:bg-slate-800/70'
-                          : 'border-slate-100 bg-slate-50/70 hover:bg-slate-100/60'
-                          }`}
+                        className={`p-4 flex items-center justify-between cursor-pointer select-none ${
+                          isExpanded ? 'border-b border-slate-100 dark:border-slate-800' : ''
+                        }`}
                       >
-                        <div className="flex items-center gap-2.5">
-                          <span className="w-7 h-7 rounded-[4px] bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                            D{day.dayNumber}
-                          </span>
-                          <span className="font-semibold text-xs sm:text-sm text-slate-900 dark:text-white">
-                            {day.title || `Day ${day.dayNumber}`}
-                          </span>
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-[4px] bg-blue-50 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                            <MapPin className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-sm text-slate-900 dark:text-white">
+                                Day-{String(day.dayNumber).padStart(2, '0')}
+                              </span>
+                              <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                                {day.title}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-400 mt-0.5 line-clamp-1">{day.description}</p>
+                          </div>
                         </div>
 
                         <div className="flex items-center gap-2">
-                          {itinerary.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleRemoveDay(day.dayNumber);
-                              }}
-                              className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
-                              title="Delete Day"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleRemoveDay(day.dayNumber);
+                            }}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-[4px]"
+                            title="Delete Day"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                           {isExpanded ? (
                             <ChevronUp className="w-4 h-4 text-slate-400" />
                           ) : (
@@ -1246,119 +1158,64 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
 
                       {isExpanded && (
                         <div className="p-4 space-y-4">
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-500 mb-1">
-                              Day Title *
-                            </label>
-                            <input
-                              type="text"
-                              value={day.title}
-                              onChange={(e) => handleUpdateDay(idx, { title: e.target.value })}
-                              placeholder="e.g. Arrival in Port Blair & Cellular Jail Memorial"
-                              className={`w-full p-2 text-xs sm:text-sm rounded-[4px] border outline-none font-semibold ${theme === 'dark'
-                                ? 'bg-slate-800 border-slate-700 text-white'
-                                : 'bg-slate-50 border-slate-200 text-slate-900'
-                                }`}
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-500 mb-1">
-                              Day Activity Description
-                            </label>
-                            <textarea
-                              rows={3}
-                              value={day.description}
-                              onChange={(e) => handleUpdateDay(idx, { description: e.target.value })}
-                              placeholder="Describe activities, transfer details, visits..."
-                              className={`w-full p-2 text-xs sm:text-sm rounded-[4px] border outline-none leading-relaxed ${theme === 'dark'
-                                ? 'bg-slate-800 border-slate-700 text-white'
-                                : 'bg-slate-50 border-slate-200 text-slate-900'
-                                }`}
-                            />
+                          <div className="grid grid-cols-1 gap-3">
+                            <div>
+                              <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                                Day Title
+                              </label>
+                              <input
+                                type="text"
+                                value={day.title}
+                                onChange={(e) => updateDay(idx, { title: e.target.value })}
+                                placeholder="e.g. Arrival Port Blair & Cellular Jail Memorial"
+                                className={`${compactFieldClass} font-semibold`}
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                                Day Overview Description
+                              </label>
+                              <textarea
+                                rows={2}
+                                value={day.description}
+                                onChange={(e) => updateDay(idx, { description: e.target.value })}
+                                placeholder="Transfer from airport to hotel. Visit Cellular Jail and attend the national Sound & Light program."
+                                className={compactFieldClass}
+                              />
+                            </div>
                           </div>
 
                           <div
-                            className={`p-3.5 rounded-[4px] border space-y-2.5 ${theme === 'dark' ? 'bg-slate-800/40 border-slate-700/80' : 'bg-slate-50/80 border-slate-200'
-                              }`}
+                            className={`p-3.5 rounded-[4px] border space-y-2.5 ${
+                              theme === 'dark' ? 'bg-slate-800/40 border-slate-700/80' : 'bg-slate-50/80 border-slate-200'
+                            }`}
                           >
-                            <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
-                              <div className="flex items-center gap-2 w-36 shrink-0 font-semibold text-slate-800 dark:text-slate-200">
-                                <Car className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                                <span>Transport</span>
-                                <span className="ml-auto">:</span>
-                              </div>
-                              <input
-                                type="text"
-                                value={day.transport || ''}
-                                onChange={(e) => handleUpdateDay(idx, { transport: e.target.value })}
-                                placeholder="Car, Flight, Boat"
-                                className={`flex-1 p-1.5 text-xs rounded-[4px] border outline-none ${theme === 'dark'
-                                  ? 'bg-slate-800 border-slate-700 text-white'
-                                  : 'bg-white border-slate-200 text-slate-900'
+                            {DAY_DETAIL_FIELDS.map(({ key, label, Icon, placeholder }) => (
+                              <div key={key} className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
+                                <div className="flex items-center gap-2 w-36 shrink-0 font-semibold text-slate-800 dark:text-slate-200">
+                                  <Icon className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                                  <span>{label}</span>
+                                  <span className="ml-auto">:</span>
+                                </div>
+                                <input
+                                  type="text"
+                                  value={day[key] ?? ''}
+                                  onChange={(e) => updateDay(idx, { [key]: e.target.value })}
+                                  placeholder={placeholder}
+                                  className={`flex-1 p-1.5 text-xs rounded-[4px] border outline-none ${
+                                    theme === 'dark'
+                                      ? 'bg-slate-800 border-slate-700 text-white'
+                                      : 'bg-white border-slate-200 text-slate-900'
                                   }`}
-                              />
-                            </div>
-
-                            <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
-                              <div className="flex items-center gap-2 w-36 shrink-0 font-semibold text-slate-800 dark:text-slate-200">
-                                <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                                <span>Activities</span>
-                                <span className="ml-auto">:</span>
+                                />
                               </div>
-                              <input
-                                type="text"
-                                value={day.activities || ''}
-                                onChange={(e) => handleUpdateDay(idx, { activities: e.target.value })}
-                                placeholder="Airport Pick-up, Cellular Jail, Sound & Light Show"
-                                className={`flex-1 p-1.5 text-xs rounded-[4px] border outline-none ${theme === 'dark'
-                                  ? 'bg-slate-800 border-slate-700 text-white'
-                                  : 'bg-white border-slate-200 text-slate-900'
-                                  }`}
-                              />
-                            </div>
-
-                            <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
-                              <div className="flex items-center gap-2 w-36 shrink-0 font-semibold text-slate-800 dark:text-slate-200">
-                                <Utensils className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                                <span>Meals</span>
-                                <span className="ml-auto">:</span>
-                              </div>
-                              <input
-                                type="text"
-                                value={day.meals || ''}
-                                onChange={(e) => handleUpdateDay(idx, { meals: e.target.value })}
-                                placeholder="Dinner Included / Breakfast & Dinner"
-                                className={`flex-1 p-1.5 text-xs rounded-[4px] border outline-none ${theme === 'dark'
-                                  ? 'bg-slate-800 border-slate-700 text-white'
-                                  : 'bg-white border-slate-200 text-slate-900'
-                                  }`}
-                              />
-                            </div>
-
-                            <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
-                              <div className="flex items-center gap-2 w-36 shrink-0 font-semibold text-slate-800 dark:text-slate-200">
-                                <Building className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                                <span>Accommodation</span>
-                                <span className="ml-auto">:</span>
-                              </div>
-                              <input
-                                type="text"
-                                value={day.accommodation || ''}
-                                onChange={(e) => handleUpdateDay(idx, { accommodation: e.target.value })}
-                                placeholder="Peerless Sarovar Portico, Port Blair"
-                                className={`flex-1 p-1.5 text-xs rounded-[4px] border outline-none ${theme === 'dark'
-                                  ? 'bg-slate-800 border-slate-700 text-white'
-                                  : 'bg-white border-slate-200 text-slate-900'
-                                  }`}
-                              />
-                            </div>
+                            ))}
                           </div>
 
                           <ImageGalleryField
                             label="Day Highlights Photos"
-                            images={day.photos || []}
-                            onChange={(photos) => handleUpdateDay(idx, { photos })}
+                            images={day.photos ?? []}
+                            onChange={(photos) => updateDay(idx, { photos })}
                             purpose="itinerary"
                             maxImages={6}
                           />
@@ -1373,125 +1230,16 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
 
           {activeTab === 'includes' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div
-                className={`p-4 rounded-[4px] border space-y-3 ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
-                  }`}
-              >
-                <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-                  <h4 className="font-semibold text-sm text-slate-900 dark:text-white">
-                    What's Included (Inclusions)
-                  </h4>
-                </div>
-
-                <div className="space-y-2 max-h-72 overflow-y-auto">
-                  {inclusions.map((inc, idx) => (
-                    <div
-                      key={idx}
-                      className={`flex items-start justify-between gap-2 p-2 rounded-[4px] border text-xs ${theme === 'dark' ? 'bg-slate-800/60 border-slate-700' : 'bg-emerald-50/50 border-emerald-100'
-                        }`}
-                    >
-                      <div className="flex items-start gap-2">
-                        <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
-                        <span className="text-slate-800 dark:text-slate-200 font-medium">{inc}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveInclusion(idx)}
-                        className="text-slate-400 hover:text-rose-600 p-0.5"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="flex gap-2 pt-2">
-                  <input
-                    type="text"
-                    value={newInclusionInput}
-                    onChange={(e) => setNewInclusionInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleAddInclusion();
-                      }
-                    }}
-                    placeholder="e.g. Daily buffet breakfast & dinner..."
-                    className={`flex-1 p-2 text-xs rounded-[4px] border outline-none ${theme === 'dark'
-                      ? 'bg-slate-800 border-slate-700 text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                      }`}
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddInclusion}
-                    className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-[4px] shrink-0"
-                  >
-                    Add
-                  </button>
-                </div>
-              </div>
-
-              <div
-                className={`p-4 rounded-[4px] border space-y-3 ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
-                  }`}
-              >
-                <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-                  <XCircle className="w-5 h-5 text-rose-500" />
-                  <h4 className="font-semibold text-sm text-slate-900 dark:text-white">
-                    What's Excluded (Exclusions)
-                  </h4>
-                </div>
-
-                <div className="space-y-2 max-h-72 overflow-y-auto">
-                  {exclusions.map((exc, idx) => (
-                    <div
-                      key={idx}
-                      className={`flex items-start justify-between gap-2 p-2 rounded-[4px] border text-xs ${theme === 'dark' ? 'bg-slate-800/60 border-slate-700' : 'bg-rose-50/50 border-rose-100'
-                        }`}
-                    >
-                      <div className="flex items-start gap-2">
-                        <X className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />
-                        <span className="text-slate-800 dark:text-slate-200 font-medium">{exc}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveExclusion(idx)}
-                        className="text-slate-400 hover:text-rose-600 p-0.5"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="flex gap-2 pt-2">
-                  <input
-                    type="text"
-                    value={newExclusionInput}
-                    onChange={(e) => setNewExclusionInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleAddExclusion();
-                      }
-                    }}
-                    placeholder="e.g. Domestic flights to destination..."
-                    className={`flex-1 p-2 text-xs rounded-[4px] border outline-none ${theme === 'dark'
-                      ? 'bg-slate-800 border-slate-700 text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                      }`}
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddExclusion}
-                    className="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-[4px] shrink-0"
-                  >
-                    Add
-                  </button>
-                </div>
-              </div>
+              <InclusionListCard
+                kind="include"
+                items={form.inclusions}
+                onChange={(inclusions) => updateForm({ inclusions })}
+              />
+              <InclusionListCard
+                kind="exclude"
+                items={form.exclusions}
+                onChange={(exclusions) => updateForm({ exclusions })}
+              />
             </div>
           )}
 
@@ -1509,18 +1257,17 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
               </div>
 
               <div className="space-y-3">
-                {faqs.map((faq) => {
+                {form.faqs.map((faq) => {
                   const isFaqOpen = expandedFaqs[faq.id] ?? false;
                   return (
                     <div
                       key={faq.id}
-                      className={`rounded-[4px] border overflow-hidden ${theme === 'dark' ? 'bg-slate-800/60 border-slate-700' : 'bg-slate-50 border-slate-200'
-                        }`}
+                      className={`rounded-[4px] border overflow-hidden ${
+                        theme === 'dark' ? 'bg-slate-800/60 border-slate-700' : 'bg-slate-50 border-slate-200'
+                      }`}
                     >
                       <div
-                        onClick={() =>
-                          setExpandedFaqs((prev) => ({ ...prev, [faq.id]: !isFaqOpen }))
-                        }
+                        onClick={() => setExpandedFaqs((prev) => ({ ...prev, [faq.id]: !isFaqOpen }))}
                         className="p-3 flex items-center justify-between cursor-pointer select-none"
                       >
                         <div className="flex items-center gap-2">
@@ -1560,22 +1307,18 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
               </div>
 
               <div
-                className={`p-4 rounded-[4px] border space-y-3 ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
-                  }`}
+                className={`p-4 rounded-[4px] border space-y-3 ${
+                  theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+                }`}
               >
-                <h5 className="font-semibold text-xs uppercase tracking-wider text-slate-500">
-                  + Add New FAQ Item
-                </h5>
+                <h5 className="font-semibold text-xs uppercase tracking-wider text-slate-500">+ Add New FAQ Item</h5>
                 <div>
                   <input
                     type="text"
                     value={newFaqQuestion}
                     onChange={(e) => setNewFaqQuestion(e.target.value)}
                     placeholder="Question (e.g. Are kids and senior citizens suitable for this trek?)"
-                    className={`w-full p-2 text-xs sm:text-sm rounded-[4px] border outline-none font-semibold ${theme === 'dark'
-                      ? 'bg-slate-800 border-slate-700 text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                      }`}
+                    className={`${compactFieldClass} font-semibold`}
                   />
                 </div>
                 <div>
@@ -1584,10 +1327,7 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
                     value={newFaqAnswer}
                     onChange={(e) => setNewFaqAnswer(e.target.value)}
                     placeholder="Answer with comprehensive travel guidance..."
-                    className={`w-full p-2 text-xs sm:text-sm rounded-[4px] border outline-none ${theme === 'dark'
-                      ? 'bg-slate-800 border-slate-700 text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                      }`}
+                    className={compactFieldClass}
                   />
                 </div>
                 <button
@@ -1603,15 +1343,16 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
         </div>
 
         <div
-          className={`p-4 border-t flex items-center justify-between shrink-0 ${theme === 'dark' ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-slate-50'
-            }`}
+          className={`p-4 border-t flex items-center justify-between shrink-0 ${
+            theme === 'dark' ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-slate-50'
+          }`}
         >
           <div className="flex items-center gap-2 text-xs text-slate-500">
-            <span>{itinerary.length} Days Itinerary</span>
+            <span>{form.itinerary.length} Days Itinerary</span>
             <span>•</span>
-            <span>{inclusions.length} Inclusions</span>
+            <span>{form.inclusions.length} Inclusions</span>
             <span>•</span>
-            <span>{faqs.length} FAQs</span>
+            <span>{form.faqs.length} FAQs</span>
           </div>
 
           <div className="flex items-center gap-2.5">
@@ -1629,7 +1370,7 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
               className="px-5 py-2 text-xs font-semibold rounded-[4px] bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Check className="w-4 h-4" />
-              <span>{isSaving ? 'Saving...' : effectiveId ? 'Save Package Changes' : 'Create Tour Package'}</span>
+              <span>{saveLabel('Save Package Changes')}</span>
             </button>
           </div>
         </div>
@@ -1638,28 +1379,62 @@ const TourPackageEditorForm: React.FC<TourPackageEditorFormProps> = ({
   );
 };
 
-export const TourPackageEditorModal: React.FC<TourPackageEditorModalProps> = ({
-  isOpen,
-  onClose,
-  tour,
-  packageId,
-  onSave,
-  initialTab = 'basic',
-}) => {
-  const effectiveId = packageId || (tour && !tour.id.startsWith('TR-') ? tour.id : null);
-  const { data: packageDetail } = useAdminPackageQuery(effectiveId);
+interface EditorLoadingStateProps {
+  onClose: () => void;
+  isError: boolean;
+}
 
-  if (!isOpen) return null;
+const EditorLoadingState: React.FC<EditorLoadingStateProps> = ({ onClose, isError }) => {
+  const { theme } = useTheme();
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 pb-2 border-b border-slate-200 dark:border-slate-800 text-xs sm:text-sm">
+        <button
+          type="button"
+          onClick={onClose}
+          className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400 hover:underline font-semibold cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Tour Packages</span>
+        </button>
+      </div>
+      <div
+        className={`p-12 rounded-[4px] border shadow-xs text-center ${
+          theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+        }`}
+      >
+        {isError ? (
+          <p className="text-xs text-rose-600 dark:text-rose-400">Could not load this tour package. Please try again.</p>
+        ) : (
+          <>
+            <Loader2 className="w-8 h-8 text-blue-600 animate-spin mx-auto mb-3" />
+            <p className="text-xs text-slate-500">Loading tour package...</p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
+interface TourPackageEditorModalProps {
+  onClose: () => void;
+  packageId: string | null;
+}
+
+export const TourPackageEditorModal: React.FC<TourPackageEditorModalProps> = ({ onClose, packageId }) => {
+  const { data: packageDetail, isError } = useAdminPackageQuery(packageId);
+
+  if (packageId && !packageDetail) {
+    return <EditorLoadingState onClose={onClose} isError={isError} />;
+  }
 
   return (
     <TourPackageEditorForm
-      key={`${effectiveId ?? 'new'}-${packageDetail ? 'detail' : 'summary'}`}
+      key={packageId ?? 'new'}
       onClose={onClose}
-      tour={tour}
-      packageId={effectiveId}
+      packageId={packageId}
       packageDetail={packageDetail}
-      onSave={onSave}
-      initialTab={initialTab}
     />
   );
 };
