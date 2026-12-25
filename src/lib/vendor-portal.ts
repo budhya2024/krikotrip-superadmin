@@ -1,4 +1,4 @@
-import type { VendorPortalRole, VendorStatus } from '../api/vendors';
+import type { VendorCategory, VendorPortalRole, VendorStatus } from '../api/vendors';
 
 export const isPortalReady = (vendor: { status: VendorStatus; portalAccess: boolean }): boolean =>
   vendor.status === 'active' && vendor.portalAccess;
@@ -16,3 +16,10 @@ export const PORTAL_ROLE_DESCRIPTIONS: Record<VendorPortalRole, string> = {
 };
 
 export const PORTAL_ROLES = Object.keys(PORTAL_ROLE_LABELS) as VendorPortalRole[];
+
+export const VENDOR_CATEGORY_LABELS: Record<VendorCategory, string> = {
+  tour_operator: 'Tour Operator',
+  resort_hotel: 'Resort & Hotel',
+  transport_fleet: 'Transport & Fleet',
+  adventure_guide: 'Adventure Guide',
+};

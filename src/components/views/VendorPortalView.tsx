@@ -4,10 +4,8 @@ import {
   Search,
   Plus,
   KeyRound,
-  Trash2,
   X,
   Building,
-  Eye,
   CheckCircle2,
   MapPin,
   Check,
@@ -15,7 +13,6 @@ import {
   RotateCcw,
   Compass,
   Copy,
-  Star,
   Users,
   AlertCircle,
 } from 'lucide-react';
@@ -23,6 +20,7 @@ import { useTheme } from '../../context/use-theme';
 import { DropdownFilter } from '../common/DropdownFilter';
 import { DeleteConfirmModal } from '../common/DeleteConfirmModal';
 import { VendorDetailsModal } from './VendorDetailsModal';
+import { VendorsTable } from './VendorsTable';
 import { PortalInviteResult } from './PortalInviteResult';
 import {
   useCreateVendorMutation,
@@ -35,7 +33,6 @@ import {
   type VendorOwnerInvite,
   type VendorStatus,
 } from '../../api/vendors';
-import { isPortalReady } from '../../lib/vendor-portal';
 import { useDestinationsQuery } from '../../api/destinations';
 import { getDestinationBadgeStyle } from '../../lib/destinations';
 
@@ -54,20 +51,7 @@ const mapCategoryToApi = (cat: string): VendorCategory | undefined => {
   }
 };
 
-const VENDOR_STATUS_BADGES: Record<VendorStatus, { label: string; className: string }> = {
-  active: {
-    label: 'Active',
-    className: 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
-  },
-  pending_approval: {
-    label: 'Pending Approval',
-    className: 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
-  },
-  suspended: {
-    label: 'Suspended',
-    className: 'bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800',
-  },
-};
+const VENDOR_PAGE_SIZE = 10;
 
 const mapStatusToApi = (status: string): VendorStatus | undefined => {
   switch (status) {
@@ -133,8 +117,19 @@ export const VendorPortalView: React.FC = () => {
     category: mapCategoryToApi(categoryFilter),
     destinationId: destinationFilter === 'All' ? undefined : destinationFilter,
     page,
-    limit: 10,
+    limit: VENDOR_PAGE_SIZE,
   });
+
+  const hasActiveFilters =
+    searchQuery !== '' || categoryFilter !== 'All' || destinationFilter !== 'All' || statusTab !== 'All';
+
+  const clearFilters = () => {
+    setSearchQuery('');
+    setCategoryFilter('All');
+    setDestinationFilter('All');
+    setStatusTab('All');
+    setPage(1);
+  };
 
   const createVendorMutation = useCreateVendorMutation();
   const givePortalLoginMutation = useGiveVendorPortalLoginMutation();
@@ -458,16 +453,10 @@ export const VendorPortalView: React.FC = () => {
               }}
             />
 
-            {(searchQuery || categoryFilter !== 'All' || destinationFilter !== 'All' || statusTab !== 'All') && (
+            {hasActiveFilters && (
               <button
                 type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setCategoryFilter('All');
-                  setDestinationFilter('All');
-                  setStatusTab('All');
-                  setPage(1);
-                }}
+                onClick={clearFilters}
                 className="p-2 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 rounded-[4px] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                 title="Reset Filters"
               >
@@ -477,187 +466,23 @@ export const VendorPortalView: React.FC = () => {
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-[4px] border border-slate-200 dark:border-slate-700">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr
-                className={`border-b ${theme === 'dark' ? 'bg-slate-800/80 border-slate-700 text-slate-400' : 'bg-slate-50/80 border-slate-200 text-slate-500'
-                  }`}
-              >
-                <th className="py-3 px-3 font-semibold whitespace-nowrap align-middle">Partner & Code</th>
-                <th className="py-3 px-3 font-semibold whitespace-nowrap align-middle">Contact & Location</th>
-                <th className="py-3 px-3 font-semibold whitespace-nowrap align-middle">Category</th>
-                <th className="py-3 px-3 font-semibold whitespace-nowrap align-middle">Assigned Territories</th>
-                <th className="py-3 px-3 font-semibold whitespace-nowrap align-middle text-center">Tours & Rating</th>
-                <th className="py-3 px-3 font-semibold whitespace-nowrap align-middle text-center">Commission</th>
-                <th className="py-3 px-3 font-semibold whitespace-nowrap align-middle text-center">Status</th>
-                <th className="py-3 px-3 font-semibold whitespace-nowrap align-middle text-center">Portal Login</th>
-                <th className="py-3 px-3 font-semibold whitespace-nowrap align-middle text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {vendorsList.length > 0 ? (
-                vendorsList.map((vendor) => (
-                  <tr
-                    key={vendor.id}
-                    className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors"
-                  >
-                    <td className="py-3.5 px-3 align-middle min-w-[180px] max-w-[240px]">
-                      <div className="font-semibold text-slate-900 dark:text-white break-words">
-                        {vendor.businessName}
-                      </div>
-                      <div className="font-mono text-[11px] text-blue-600 dark:text-blue-400 font-semibold mt-0.5 whitespace-nowrap">
-                        {vendor.code}
-                      </div>
-                      <div className="font-mono text-[10px] text-slate-400 whitespace-nowrap">
-                        {vendor.registrationId}
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 px-3 align-middle min-w-[160px] max-w-[220px]">
-                      <div>
-                        <div className="font-medium text-slate-800 dark:text-slate-200 break-words">
-                          {vendor.contactPerson}
-                        </div>
-                        <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                          <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
-                          <span>{vendor.location}</span>
-                        </div>
-                        <div className="text-[11px] text-slate-400 font-mono mt-0.5 whitespace-nowrap">
-                          {vendor.phone}
-                        </div>
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 px-3 align-middle capitalize">
-                      <span className="inline-block whitespace-nowrap px-2 py-0.5 rounded-[4px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium text-[11px]">
-                        {vendor.category.replace(/_/g, ' ')}
-                      </span>
-                    </td>
-
-                    <td className="py-3.5 px-3 align-middle min-w-[160px]">
-                      <div className="flex flex-wrap gap-1 max-w-[240px] items-center">
-                        {vendor.assignedDestinations?.length ? (
-                          vendor.assignedDestinations.map((dest) => (
-                            <span
-                              key={dest}
-                              className={`whitespace-nowrap text-[10px] font-semibold px-2 py-0.5 rounded-[4px] border ${getDestinationBadgeStyle(
-                                dest
-                              )}`}
-                            >
-                              {dest}
-                            </span>
-                          ))
-                        ) : (
-                          <span className="text-[11px] text-slate-400 italic">Unassigned</span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleOpenDestModal(vendor)}
-                          className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer font-semibold"
-                        >
-                          Edit
-                        </button>
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 px-3 align-middle text-center whitespace-nowrap">
-                      <div className="font-bold text-slate-900 dark:text-white">
-                        {vendor.toursCompleted} Tours
-                      </div>
-                      <div className="flex items-center justify-center gap-1 text-[11px] text-amber-500 font-semibold mt-0.5">
-                        <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
-                        <span>{vendor.ratingAvg > 0 ? vendor.ratingAvg.toFixed(1) : 'New'}</span>
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 px-3 align-middle text-center whitespace-nowrap font-bold text-slate-800 dark:text-slate-200">
-                      {vendor.commissionPercent}%
-                    </td>
-
-                    <td className="py-3.5 px-3 align-middle text-center whitespace-nowrap">
-                      <span
-                        className={`inline-block text-[11px] font-semibold px-2 py-1 rounded-[4px] border ${VENDOR_STATUS_BADGES[vendor.status].className}`}
-                      >
-                        {VENDOR_STATUS_BADGES[vendor.status].label}
-                      </span>
-                    </td>
-
-                    <td className="py-3.5 px-3 align-middle text-center whitespace-nowrap">
-                      <span
-                        className={`px-2 py-1 text-[11px] font-semibold rounded-[4px] border inline-flex items-center gap-1 ${isPortalReady(vendor)
-                          ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800'
-                          : 'bg-slate-100 text-slate-500 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
-                          }`}
-                      >
-                        <KeyRound className="w-3 h-3" />
-                        {isPortalReady(vendor) ? 'On' : 'Off'}
-                      </span>
-                    </td>
-
-                    <td className="py-3.5 px-3 align-middle text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenDetails(vendor.id)}
-                          className="p-1.5 rounded-[4px] text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                          title="View Completed Tours, Payouts & Details"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTargetVendor(vendor)}
-                          className="p-1.5 rounded-[4px] text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                          title="Delete Vendor"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-400">
-                    <Building className="w-8 h-8 mx-auto text-slate-300 dark:text-slate-600 mb-2" />
-                    <p className="font-semibold text-sm">No partner vendors found</p>
-                    <p className="text-xs text-slate-500 mt-1">
-                      Try clearing filters or click "Register Vendor" to add a new partner.
-                    </p>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {vendorsData && vendorsData.totalPages > 1 && (
-          <div className="flex items-center justify-between text-xs text-slate-500 pt-2">
-            <div>
-              Showing Page {vendorsData.page} of {vendorsData.totalPages} ({vendorsData.total} partners)
-            </div>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="px-2.5 py-1 rounded-[4px] border border-slate-200 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                disabled={page >= vendorsData.totalPages}
-                onClick={() => setPage((p) => p + 1)}
-                className="px-2.5 py-1 rounded-[4px] border border-slate-200 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
-              >
-                Next
-              </button>
-            </div>
-          </div>
-        )}
+        <VendorsTable
+          vendors={vendorsList}
+          isLoading={vendorsQuery.isPending}
+          errorMessage={vendorsQuery.isError ? toUserMessage(vendorsQuery.error) : null}
+          onRetry={() => vendorsQuery.refetch()}
+          page={page}
+          pageSize={VENDOR_PAGE_SIZE}
+          total={vendorsData?.total ?? 0}
+          totalPages={vendorsData?.totalPages ?? 1}
+          onPageChange={setPage}
+          hasActiveFilters={hasActiveFilters}
+          onClearFilters={clearFilters}
+          onRegister={handleOpenRegisterModal}
+          onOpenDetails={handleOpenDetails}
+          onEditTerritories={handleOpenDestModal}
+          onDelete={setDeleteTargetVendor}
+        />
       </div>
 
       {isAddModalOpen && (
