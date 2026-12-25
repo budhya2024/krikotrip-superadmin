@@ -42,9 +42,9 @@ import {
 import { useDestinationsQuery } from '../../api/destinations';
 import { useAdminPackagesQuery } from '../../api/packages';
 import { useAdminEnquiriesQuery, type EnquiryStatus } from '../../api/enquiries';
-import { useVendorsQuery } from '../../api/vendors';
 import { formatInr } from '../../lib/format';
 import type { BadgeStyle } from '../../lib/payments';
+import { vendorLeadBadge } from '../../lib/vendor-leads';
 
 interface DashboardViewProps {
   onNavigate: (tab: NavigationKey, focusId?: string) => void;
@@ -61,7 +61,6 @@ const TREND_STYLES: Record<StatTrend, { icon: typeof TrendingUp; className: stri
 const REVENUE_CHART_MONTHS = 6;
 const RECENT_ENQUIRIES_LIMIT = 4;
 const FEATURED_TOURS_LIMIT = 3;
-const VENDOR_LOOKUP_LIMIT = 100;
 
 const toTrend = (changePercent: number): StatTrend =>
   changePercent > 0 ? 'up' : changePercent < 0 ? 'down' : 'flat';
@@ -74,7 +73,6 @@ const PILL_STYLES = {
   amber: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
   emerald: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
   rose: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300',
-  slate: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-400',
 };
 
 const ENQUIRY_STATUS_PILLS: Record<EnquiryStatus, BadgeStyle> = {
@@ -84,19 +82,6 @@ const ENQUIRY_STATUS_PILLS: Record<EnquiryStatus, BadgeStyle> = {
   confirmed: { label: 'Confirmed', className: PILL_STYLES.emerald },
   completed: { label: 'Completed', className: PILL_STYLES.emerald },
   cancelled: { label: 'Cancelled', className: PILL_STYLES.rose },
-};
-
-const vendorLeadPill = (vendorLeadStatus: string): BadgeStyle => {
-  switch (vendorLeadStatus) {
-    case 'sent_to_vendor':
-      return { label: 'Sent to Vendor', className: PILL_STYLES.blue };
-    case 'accepted':
-      return { label: 'Accepted', className: PILL_STYLES.emerald };
-    case 'declined':
-      return { label: 'Declined', className: PILL_STYLES.rose };
-    default:
-      return { label: 'Unassigned', className: PILL_STYLES.slate };
-  }
 };
 
 export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
@@ -114,7 +99,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
     featured: true,
     limit: FEATURED_TOURS_LIMIT,
   });
-  const { data: vendorsData } = useVendorsQuery({ limit: VENDOR_LOOKUP_LIMIT });
   const { data: overallLeadRatioData } = useDashboardLeadRatioQuery();
   const { data: leadRatioData } = useDashboardLeadRatioQuery(
     selectedDestinationFilter === 'All' ? undefined : selectedDestinationFilter,
@@ -179,9 +163,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
   ];
 
   const countryByDestinationId = new Map(destinations.map((dest) => [dest.id, dest.country]));
-  const vendorNameById = new Map(
-    (vendorsData?.items ?? []).map((vendor) => [vendor.id, vendor.businessName]),
-  );
 
   const recentEnquiries = recentEnquiriesData?.data ?? [];
   const featuredPackages = featuredPackagesData?.data ?? [];
@@ -600,10 +581,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                 ) : (
                   recentEnquiries.map((enq) => {
                     const quotedPaise = enq.finalPricePaise ?? enq.estimatePaise;
-                    const vendorName = enq.assignedVendorId
-                      ? vendorNameById.get(enq.assignedVendorId) ?? 'Assigned Partner'
-                      : null;
-                    const leadPill = vendorLeadPill(enq.vendorLeadStatus);
+                    const leadPill = vendorLeadBadge(enq);
                     const statusPill = ENQUIRY_STATUS_PILLS[enq.status];
                     return (
                       <tr
@@ -628,10 +606,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                         </td>
 
                         <td className="py-3.5 px-2 text-xs">
-                          {vendorName ? (
+                          {enq.assignedVendorName ? (
                             <div className="flex items-center gap-1 text-slate-700 dark:text-slate-300 font-semibold truncate max-w-[150px]">
                               <Building2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                              <span className="truncate">{vendorName}</span>
+                              <span className="truncate">{enq.assignedVendorName}</span>
                             </div>
                           ) : (
                             <span className="text-slate-400 italic">Not Assigned</span>

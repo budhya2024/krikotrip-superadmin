@@ -30,6 +30,7 @@ export interface AdminSettings {
   reviewConfig: {
     autoApproveVerified: boolean
   }
+  vendorCancelCutoffDays: number
   updatedByUserId: string | null
   createdAt: string
   updatedAt: string
@@ -53,6 +54,7 @@ export interface UpdateAdminSettingsInput {
   reviewConfig?: {
     autoApproveVerified: boolean
   }
+  vendorCancelCutoffDays?: number
 }
 
 interface AdminSettingsEnvelope {

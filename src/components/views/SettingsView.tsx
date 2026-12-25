@@ -13,6 +13,7 @@ import {
   BarChart3,
   Bell,
   Building,
+  CalendarClock,
   CheckCircle,
   Eye,
   EyeOff,
@@ -94,6 +95,7 @@ interface AgencyFormState {
   autoApproveVerified: boolean;
   socialLinks: Record<string, string>;
   homeStats: HomeStatItem[];
+  vendorCancelCutoffDays: string;
 }
 
 const SUCCESS_NOTICE_MS = 3000;
@@ -101,6 +103,8 @@ const ADMIN_PASSWORD_MIN_LENGTH = 8;
 const ADMIN_PASSWORD_MAX_LENGTH = 128;
 const AVATAR_MAX_BYTES = 10 * 1024 * 1024;
 const AVATAR_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const VENDOR_CANCEL_CUTOFF_MIN_DAYS = 0;
+const VENDOR_CANCEL_CUTOFF_MAX_DAYS = 30;
 
 const settingsTabs: ReadonlyArray<{ id: SettingsTab; label: string; icon: LucideIcon }> = [
   { id: 'profile-security', label: 'Profile & Password', icon: User },
@@ -246,6 +250,7 @@ const toAgencyForm = (settings: AdminSettings): AgencyFormState => ({
   autoApproveVerified: settings.reviewConfig.autoApproveVerified,
   socialLinks: settings.socialLinks,
   homeStats: settings.homeStats,
+  vendorCancelCutoffDays: String(settings.vendorCancelCutoffDays),
 });
 
 const toAgencyUpdate = (form: AgencyFormState): UpdateAdminSettingsInput => ({
@@ -262,7 +267,18 @@ const toAgencyUpdate = (form: AgencyFormState): UpdateAdminSettingsInput => ({
   reviewConfig: { autoApproveVerified: form.autoApproveVerified },
   socialLinks: form.socialLinks,
   homeStats: form.homeStats,
+  vendorCancelCutoffDays: Number(form.vendorCancelCutoffDays),
 });
+
+const isValidVendorCancelCutoff = (value: string): boolean => {
+  const days = Number(value);
+  return (
+    value.trim() !== '' &&
+    Number.isInteger(days) &&
+    days >= VENDOR_CANCEL_CUTOFF_MIN_DAYS &&
+    days <= VENDOR_CANCEL_CUTOFF_MAX_DAYS
+  );
+};
 
 const useFormStatus = () => {
   const [status, setStatus] = useState<FormStatus | null>(null);
@@ -910,6 +926,12 @@ const AgencySettingsForm = ({ settings }: { settings: AdminSettings }) => {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     clearStatus();
+    if (!isValidVendorCancelCutoff(form.vendorCancelCutoffDays)) {
+      showError(
+        `Vendor cancellation cut-off must be a whole number of days from ${VENDOR_CANCEL_CUTOFF_MIN_DAYS} to ${VENDOR_CANCEL_CUTOFF_MAX_DAYS}.`,
+      );
+      return;
+    }
     try {
       await updateSettings.mutateAsync(toAgencyUpdate(form));
       showSuccess('Agency profile and currency settings updated successfully!');
@@ -1018,6 +1040,27 @@ const AgencySettingsForm = ({ settings }: { settings: AdminSettings }) => {
               onChange={(checked) => updateField(toggle.key, checked)}
             />
           ))}
+        </div>
+      </SettingsCard>
+
+      <SettingsCard
+        icon={CalendarClock}
+        title="Vendor Lead Rules"
+        subtitle="How close to travel a destination partner can still cancel a trip they accepted"
+        spacing="snug"
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+          <TextField
+            label="Vendor cancellation cut-off (days before travel)"
+            type="number"
+            inputMode="numeric"
+            required
+            min={VENDOR_CANCEL_CUTOFF_MIN_DAYS}
+            max={VENDOR_CANCEL_CUTOFF_MAX_DAYS}
+            step={1}
+            value={form.vendorCancelCutoffDays}
+            onChange={(event) => updateField('vendorCancelCutoffDays', event.target.value)}
+          />
         </div>
       </SettingsCard>
 

@@ -6,7 +6,6 @@ import {
   Eye,
   Mail,
   Trash2,
-  Building2,
   CheckCircle2,
   XCircle,
   Clock,
@@ -26,7 +25,6 @@ import {
   Loader2,
   AlertCircle,
   FileText,
-  Star,
 } from 'lucide-react';
 import { toUserMessage } from '../../lib/api-error';
 import { FOCUS_PARAM } from '../../lib/navigation';
@@ -50,16 +48,12 @@ import {
   type AdminEnquiryDetail,
   type EnquiryStatus,
 } from '../../api/enquiries';
-import {
-  useVendorsQuery,
-  useAssignVendorLeadMutation,
-  useRecordVendorLeadResponseMutation,
-  useRecordVendorTourFeedbackMutation,
-} from '../../api/vendors';
 import { useDestinationsQuery } from '../../api/destinations';
+import { vendorLeadShortStatus } from '../../lib/vendor-leads';
 import { BookingPaymentsSection } from './BookingPaymentsSection';
 import { DrawerSection } from './EnquiryDrawerSection';
 import { EnquiryTripDetailsForm } from './EnquiryTripDetailsForm';
+import { EnquiryVendorDispatchSection } from './EnquiryVendorDispatchSection';
 import {
   drawerCardClassName,
   drawerInputClassName,
@@ -136,6 +130,23 @@ const guestInitials = (name: string): string =>
     .join('')
     .slice(0, 2)
     .toUpperCase();
+
+interface SyncedAdminNotes {
+  enquiryId: string;
+  adminNotes: string | null;
+}
+
+const VendorLeadCell: React.FC<{ enquiry: AdminEnquiryListItem }> = ({ enquiry }) => {
+  const vendorStatus = vendorLeadShortStatus(enquiry);
+  return (
+    <span
+      className={`inline-block max-w-full truncate px-2 py-0.5 rounded-[4px] text-[11px] font-semibold ${vendorStatus.className}`}
+      title={vendorStatus.label}
+    >
+      {vendorStatus.label}
+    </span>
+  );
+};
 
 const lifecycleActiveClassName = (status: EnquiryStatus): string => {
   switch (status) {
@@ -388,19 +399,8 @@ const CancelEnquiryModal: React.FC<CancelEnquiryModalProps> = ({ enquiryId, onCl
 export const BookingEnquiryView: React.FC = () => {
   const { theme } = useTheme();
 
-  const vendorsQuery = useVendorsQuery({ limit: 100 });
   const destinationsQuery = useDestinationsQuery();
-  const allVendors = vendorsQuery.data?.items ?? [];
   const destinationsList = destinationsQuery.data ?? [];
-
-  const assignVendorMutation = useAssignVendorLeadMutation();
-  const recordVendorResponseMutation = useRecordVendorLeadResponseMutation();
-  const recordVendorFeedbackMutation = useRecordVendorTourFeedbackMutation();
-
-  const [tourFeedbackRating, setTourFeedbackRating] = useState<number>(5);
-  const [tourFeedbackText, setTourFeedbackText] = useState<string>('');
-  const [vendorActionError, setVendorActionError] = useState<string | null>(null);
-  const [isConfirmingVendorRemoval, setIsConfirmingVendorRemoval] = useState(false);
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(ALL);
   const [destinationFilter, setDestinationFilter] = useState<string>(ALL);
@@ -408,13 +408,16 @@ export const BookingEnquiryView: React.FC = () => {
   const [page, setPage] = useState(1);
   const debouncedSearch = useDebouncedValue(searchQuery.trim());
 
-  const { data: enquiriesData, isLoading, isError, refetch } = useAdminEnquiriesQuery({
-    q: debouncedSearch || undefined,
-    status: statusFilter !== ALL ? statusFilter : undefined,
-    destinationId: destinationFilter !== ALL ? destinationFilter : undefined,
-    page,
-    limit: PAGE_SIZE,
-  });
+  const { data: enquiriesData, isLoading, isError, refetch } = useAdminEnquiriesQuery(
+    {
+      q: debouncedSearch || undefined,
+      status: statusFilter !== ALL ? statusFilter : undefined,
+      destinationId: destinationFilter !== ALL ? destinationFilter : undefined,
+      page,
+      limit: PAGE_SIZE,
+    },
+    { poll: true },
+  );
 
   const enquiriesList = enquiriesData?.data ?? [];
   const meta = enquiriesData?.meta ?? { page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 };
@@ -433,14 +436,14 @@ export const BookingEnquiryView: React.FC = () => {
       return next;
     });
   };
-  const { data: selectedEnquiryDetail, isLoading: isLoadingDetail } = useAdminEnquiryQuery(selectedEnquiryId);
+  const { data: selectedEnquiryDetail, isLoading: isLoadingDetail } = useAdminEnquiryQuery(selectedEnquiryId, {
+    poll: true,
+  });
 
   const [pricingEnquiry, setPricingEnquiry] = useState<AdminEnquiryDetail | null>(null);
   const [deleteTargetEnquiry, setDeleteTargetEnquiry] = useState<AdminEnquiryListItem | null>(null);
   const [cancelEnquiryId, setCancelEnquiryId] = useState<string | null>(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
-
-  const [selectedVendorId, setSelectedVendorId] = useState('');
 
   const [adminNotesText, setAdminNotesText] = useState('');
 
@@ -448,12 +451,14 @@ export const BookingEnquiryView: React.FC = () => {
   const updateTripDetailsMutation = useUpdateEnquiryTripDetailsMutation();
   const deleteMutation = useDeleteEnquiryMutation();
 
-  const [syncedEnquiryDetail, setSyncedEnquiryDetail] = useState<AdminEnquiryDetail | undefined>();
-  if (selectedEnquiryDetail && selectedEnquiryDetail !== syncedEnquiryDetail) {
-    setSyncedEnquiryDetail(selectedEnquiryDetail);
-    setSelectedVendorId(selectedEnquiryDetail.assignedVendorId || '');
+  const [syncedAdminNotes, setSyncedAdminNotes] = useState<SyncedAdminNotes | null>(null);
+  if (
+    selectedEnquiryDetail &&
+    (syncedAdminNotes?.enquiryId !== selectedEnquiryDetail.id ||
+      syncedAdminNotes.adminNotes !== selectedEnquiryDetail.adminNotes)
+  ) {
+    setSyncedAdminNotes({ enquiryId: selectedEnquiryDetail.id, adminNotes: selectedEnquiryDetail.adminNotes });
     setAdminNotesText(selectedEnquiryDetail.adminNotes || '');
-    setIsConfirmingVendorRemoval(false);
   }
 
   const handleCopyEmail = async (email: string) => {
@@ -475,72 +480,6 @@ export const BookingEnquiryView: React.FC = () => {
       toast.success(`Status updated to ${getEnquiryStatusBadge(status).label}!`);
     } catch (error: unknown) {
       toast.error(toUserMessage(error));
-    }
-  };
-
-  const currentVendorId = selectedEnquiryDetail?.assignedVendorId ?? '';
-  const vendorSelectionChanged = selectedVendorId !== currentVendorId;
-  const removesVendor = vendorSelectionChanged && !selectedVendorId;
-  const currentVendorName = allVendors.find((vendor) => vendor.id === currentVendorId)?.businessName ?? 'the current partner';
-  const vendorButtonLabel = removesVendor ? 'Remove Partner' : currentVendorId ? 'Change Partner' : 'Assign Partner';
-
-  const handleAssignVendor = async () => {
-    if (!selectedEnquiryDetail || !vendorSelectionChanged) return;
-    if (removesVendor && !isConfirmingVendorRemoval) {
-      setIsConfirmingVendorRemoval(true);
-      return;
-    }
-    try {
-      setVendorActionError(null);
-      setIsConfirmingVendorRemoval(false);
-      await assignVendorMutation.mutateAsync({
-        enquiryId: selectedEnquiryDetail.id,
-        input: {
-          vendorId: selectedVendorId || null,
-        },
-      });
-      toast.success(removesVendor ? 'Vendor partner removed from this lead.' : 'Lead sent to the vendor partner.');
-    } catch (error: unknown) {
-      setVendorActionError(toUserMessage(error));
-    }
-  };
-
-  const handleRecordVendorResponse = async (decision: 'accepted' | 'declined') => {
-    if (!selectedEnquiryDetail) return;
-    try {
-      setVendorActionError(null);
-      await recordVendorResponseMutation.mutateAsync({
-        enquiryId: selectedEnquiryDetail.id,
-        input: {
-          decision,
-          note: `Admin recorded response on behalf of partner (${decision})`,
-        },
-      });
-      toast.success(
-        decision === 'accepted'
-          ? 'Lead accepted! Booking moved to In Progress.'
-          : 'Lead declined by partner vendor.'
-      );
-    } catch (error: unknown) {
-      setVendorActionError(toUserMessage(error));
-    }
-  };
-
-  const handleSubmitTourFeedback = async () => {
-    if (!selectedEnquiryDetail) return;
-    try {
-      setVendorActionError(null);
-      await recordVendorFeedbackMutation.mutateAsync({
-        enquiryId: selectedEnquiryDetail.id,
-        input: {
-          rating: tourFeedbackRating,
-          feedback: tourFeedbackText.trim() || null,
-        },
-      });
-      toast.success('Vendor tour feedback recorded successfully!');
-      setTourFeedbackText('');
-    } catch (error: unknown) {
-      setVendorActionError(toUserMessage(error));
     }
   };
 
@@ -780,6 +719,7 @@ export const BookingEnquiryView: React.FC = () => {
                   <th className="py-3.5 px-3 font-semibold whitespace-nowrap text-left">TRAVEL DATE</th>
                   <th className="py-3.5 px-3 font-semibold whitespace-nowrap text-left">GUESTS</th>
                   <th className="py-3.5 px-3 font-semibold whitespace-nowrap text-left">AMOUNT</th>
+                  <th className="py-3.5 px-3 font-semibold whitespace-nowrap text-left">VENDOR</th>
                   <th className="py-3.5 px-3 font-semibold whitespace-nowrap text-left">STATUS</th>
                   <th className="py-3.5 pl-3 pr-4 font-semibold whitespace-nowrap text-center">ACTIONS</th>
                 </tr>
@@ -842,6 +782,10 @@ export const BookingEnquiryView: React.FC = () => {
                       <span className="font-semibold text-xs sm:text-sm text-slate-900 dark:text-white">
                         {formatOptionalInr(enq.finalPricePaise ?? enq.estimatePaise)}
                       </span>
+                    </td>
+
+                    <td className="py-3.5 px-3 whitespace-nowrap max-w-[180px]">
+                      <VendorLeadCell enquiry={enq} />
                     </td>
 
                     <td className="py-3.5 px-3 whitespace-nowrap">
@@ -1111,219 +1055,7 @@ export const BookingEnquiryView: React.FC = () => {
                       </div>
                     </DrawerSection>
 
-                    <DrawerSection
-                      icon={<Building2 className="w-4 h-4 text-blue-600" />}
-                      title="Vendor Partner Dispatch"
-                      className="text-xs"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                            Assigned Vendor Partner
-                          </label>
-                          <button
-                            type="button"
-                            disabled={assignVendorMutation.isPending || !vendorSelectionChanged || isConfirmingVendorRemoval}
-                            onClick={handleAssignVendor}
-                            title={vendorSelectionChanged ? undefined : 'Pick a different vendor from the list first'}
-                            className={`text-[10px] font-semibold hover:underline cursor-pointer disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed ${removesVendor ? 'text-rose-600 dark:text-rose-400' : 'text-blue-600 dark:text-blue-400'}`}
-                          >
-                            {assignVendorMutation.isPending ? 'Saving...' : vendorButtonLabel}
-                          </button>
-                        </div>
-
-                        <select
-                          value={selectedVendorId}
-                          onChange={(e) => {
-                            setIsConfirmingVendorRemoval(false);
-                            setSelectedVendorId(e.target.value);
-                          }}
-                          className="w-full px-2.5 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                        >
-                          <option value="">No vendor assigned</option>
-                          {(() => {
-                            const enquiryDest = (selectedEnquiryDetail?.destinationName || '').toLowerCase();
-                            const authorized = allVendors.filter(
-                              (v) =>
-                                v.status === 'active' &&
-                                (v.assignedDestinations || []).some(
-                                  (d) =>
-                                    d.toLowerCase().includes(enquiryDest) ||
-                                    (enquiryDest && enquiryDest.includes(d.toLowerCase()))
-                                )
-                            );
-                            const others = allVendors.filter((v) => !authorized.some((av) => av.id === v.id));
-
-                            return (
-                              <>
-                                {authorized.length > 0 && (
-                                  <optgroup label="Authorized Partners (covers this territory)">
-                                    {authorized.map((v) => (
-                                      <option key={v.id} value={v.id}>
-                                        ★ {v.businessName} ({(v.assignedDestinations || []).join(', ')})
-                                      </option>
-                                    ))}
-                                  </optgroup>
-                                )}
-                                <optgroup label="Other Partners">
-                                  {others.map((v) => (
-                                    <option key={v.id} value={v.id}>
-                                      {v.businessName} ({(v.assignedDestinations || []).join(', ')})
-                                    </option>
-                                  ))}
-                                </optgroup>
-                              </>
-                            );
-                          })()}
-                        </select>
-                        {isConfirmingVendorRemoval && (
-                          <div className="mt-2 p-2.5 rounded-[4px] border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 text-[11px] space-y-2">
-                            <p className="text-rose-800 dark:text-rose-300">
-                              Remove {currentVendorName} from this lead? They will no longer see it in their portal.
-                            </p>
-                            <div className="flex gap-2">
-                              <button
-                                type="button"
-                                onClick={handleAssignVendor}
-                                disabled={assignVendorMutation.isPending}
-                                className="px-2.5 py-1 rounded-[4px] bg-rose-600 text-white font-semibold hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
-                              >
-                                Yes, remove
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setIsConfirmingVendorRemoval(false)}
-                                className="px-2.5 py-1 rounded-[4px] border border-slate-300 dark:border-slate-700 font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {selectedEnquiryDetail?.assignedVendorId && (
-                        <div className="p-3 rounded-[4px] bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-semibold text-slate-500">
-                              Vendor Lead Status:
-                            </span>
-                            {(() => {
-                              const leadStatus = (selectedEnquiryDetail.vendorLeadStatus || 'unassigned').toLowerCase().replace(/ /g, '_');
-                              if (leadStatus === 'accepted') {
-                                return (
-                                  <span className="px-2 py-0.5 rounded-[4px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-semibold text-[10px] flex items-center gap-1">
-                                    <Check className="w-3 h-3" />
-                                    Accepted by Partner
-                                  </span>
-                                );
-                              }
-                              if (leadStatus === 'declined') {
-                                return (
-                                  <span className="px-2 py-0.5 rounded-[4px] bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-semibold text-[10px] flex items-center gap-1">
-                                    <X className="w-3 h-3" />
-                                    Declined by Partner (Please Reassign)
-                                  </span>
-                                );
-                              }
-                              if (leadStatus === 'sent_to_vendor') {
-                                return (
-                                  <span className="px-2 py-0.5 rounded-[4px] bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 font-semibold text-[10px] flex items-center gap-1">
-                                    <Clock className="w-3 h-3" />
-                                    Sent to Partner (Awaiting Acceptance)
-                                  </span>
-                                );
-                              }
-                              return (
-                                <span className="px-2 py-0.5 rounded-[4px] bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300 font-semibold text-[10px]">
-                                  Unassigned
-                                </span>
-                              );
-                            })()}
-                          </div>
-
-                          {(selectedEnquiryDetail.vendorLeadStatus || '').toLowerCase().replace(/ /g, '_') === 'sent_to_vendor' && (
-                            <div className="flex items-center justify-between pt-1 border-t border-slate-200 dark:border-slate-700">
-                              <span className="text-[11px] text-slate-500">
-                                Record response on behalf of partner:
-                              </span>
-                              <div className="flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  disabled={recordVendorResponseMutation.isPending}
-                                  onClick={() => handleRecordVendorResponse('accepted')}
-                                  className="px-2.5 py-1 rounded-[4px] bg-emerald-600 text-white font-semibold text-[10px] hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
-                                >
-                                  Accept on Behalf
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={recordVendorResponseMutation.isPending}
-                                  onClick={() => handleRecordVendorResponse('declined')}
-                                  className="px-2.5 py-1 rounded-[4px] bg-rose-600 text-white font-semibold text-[10px] hover:bg-rose-700 cursor-pointer disabled:opacity-50"
-                                >
-                                  Decline on Behalf
-                                </button>
-                              </div>
-                            </div>
-                          )}
-
-                          {vendorActionError && (
-                            <div className="text-[11px] text-rose-600 dark:text-rose-400">
-                              {vendorActionError}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {selectedEnquiryDetail?.status === 'completed' && selectedEnquiryDetail?.assignedVendorId && (
-                        <div className="p-3 rounded-[4px] bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
-                              <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                              Vendor Partner Tour Feedback
-                            </span>
-                            <button
-                              type="button"
-                              disabled={recordVendorFeedbackMutation.isPending}
-                              onClick={handleSubmitTourFeedback}
-                              className="px-2.5 py-1 rounded-[4px] bg-amber-600 text-white font-semibold text-[10px] hover:bg-amber-700 cursor-pointer disabled:opacity-50"
-                            >
-                              {recordVendorFeedbackMutation.isPending ? 'Saving...' : 'Submit Tour Rating'}
-                            </button>
-                          </div>
-
-                          <div className="flex items-center gap-1">
-                            <span className="text-[11px] text-slate-500 mr-2">Tour Rating:</span>
-                            {[1, 2, 3, 4, 5].map((star) => (
-                              <button
-                                key={star}
-                                type="button"
-                                onClick={() => setTourFeedbackRating(star)}
-                                className="cursor-pointer"
-                              >
-                                <Star
-                                  className={`w-4 h-4 ${star <= tourFeedbackRating
-                                    ? 'fill-amber-500 text-amber-500'
-                                    : 'text-slate-300 dark:text-slate-600'
-                                    }`}
-                                />
-                              </button>
-                            ))}
-                          </div>
-
-                          <div>
-                            <input
-                              type="text"
-                              value={tourFeedbackText}
-                              onChange={(e) => setTourFeedbackText(e.target.value)}
-                              placeholder="Tour feedback comments (e.g. Excellent driver and punctual pickup)"
-                              className="w-full px-2.5 py-1.5 rounded-[4px] border border-amber-200 dark:border-amber-900/60 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs"
-                            />
-                          </div>
-                        </div>
-                      )}
-                    </DrawerSection>
+                    <EnquiryVendorDispatchSection key={selectedEnquiryDetail.id} enquiry={selectedEnquiryDetail} />
 
                     <DrawerSection icon={<Tag className="w-4 h-4 text-blue-600" />} title="Booking Status Lifecycle">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -1359,7 +1091,7 @@ export const BookingEnquiryView: React.FC = () => {
                     </DrawerSection>
 
                     <EnquiryTripDetailsForm
-                      key={`${selectedEnquiryDetail.id}:${selectedEnquiryDetail.updatedAt}`}
+                      key={selectedEnquiryDetail.id}
                       enquiry={selectedEnquiryDetail}
                     />
                     <BookingPaymentsSection enquiryId={selectedEnquiryDetail.id} />

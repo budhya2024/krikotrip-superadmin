@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { http } from '../lib/http'
 import { queryKeys } from '../lib/query-keys'
+import { expectResponse, isOneOf, isRecord } from '../lib/response-guards'
 
 export type EnquiryStatus =
   | 'new'
@@ -30,6 +31,23 @@ export type TripTravelMode = 'flights' | 'train'
 export type TripItineraryStyle = 'relaxed' | 'easy' | 'balanced' | 'packed'
 
 export type TravellerGroupKey = 'adults' | 'children' | 'infants' | 'seniors'
+
+export type VendorLeadStatus = 'unassigned' | 'sent_to_vendor' | 'accepted' | 'declined'
+
+const VENDOR_LEAD_STATUSES: ReadonlyArray<VendorLeadStatus> = ['unassigned', 'sent_to_vendor', 'accepted', 'declined']
+
+export const isVendorLeadStatus = (value: unknown): value is VendorLeadStatus => isOneOf(VENDOR_LEAD_STATUSES, value)
+
+export type VendorOfferStatus = 'open' | 'declined' | 'accepted' | 'closed' | 'cancelled' | 'removed'
+
+export interface AdminVendorOffer {
+  vendorId: string
+  vendorName: string
+  status: VendorOfferStatus
+  note: string | null
+  sentAt: string
+  respondedAt: string | null
+}
 
 export interface AdminEnquiryListItem {
   id: string
@@ -74,7 +92,9 @@ export interface AdminEnquiryListItem {
   mealPlan: string | null
   pickupPoint: string | null
   assignedVendorId: string | null
-  vendorLeadStatus: string
+  assignedVendorName: string | null
+  vendorLeadStatus: VendorLeadStatus
+  openOfferCount: number
   confirmedAt: string | null
   completedAt: string | null
   cancelledAt: string | null
@@ -89,6 +109,7 @@ export interface AdminEnquiryDetail extends AdminEnquiryListItem {
   cancelReason: string | null
   inclusionsSnapshot: string[] | null
   allowedTransitions: EnquiryStatus[]
+  vendorOffers: AdminVendorOffer[]
   couponRedemption: {
     code: string
     discountPaise: number
@@ -133,6 +154,15 @@ export interface AdminEnquiriesListResponse {
 
 export interface AdminEnquiryDetailResponse {
   data: AdminEnquiryDetail
+}
+
+export interface VendorBroadcastResult {
+  vendorLeadStatus: VendorLeadStatus
+  sentCount: number
+}
+
+export interface EnquiryQueryOptions {
+  poll?: boolean
 }
 
 export interface UpdateEnquiryStatusInput {
@@ -229,18 +259,50 @@ export async function deleteAdminEnquiry(id: string): Promise<void> {
   await http.delete(`/admin/enquiries/${id}`)
 }
 
-export function useAdminEnquiriesQuery(params?: ListAdminEnquiriesParams) {
+const isVendorBroadcastResult = (value: unknown): value is VendorBroadcastResult =>
+  isRecord(value) && typeof value.sentCount === 'number' && isVendorLeadStatus(value.vendorLeadStatus)
+
+export async function broadcastEnquiryToVendors(id: string): Promise<VendorBroadcastResult> {
+  const res = await http.post(`/admin/enquiries/${id}/vendor-broadcast`)
+  return expectResponse(res.data, isVendorBroadcastResult)
+}
+
+const ENQUIRY_REFRESH_MS = 10_000
+
+interface PollingOptions {
+  refetchInterval: number | false
+  refetchIntervalInBackground: boolean
+}
+
+const pollingOptions = ({ poll = false }: EnquiryQueryOptions): PollingOptions => ({
+  refetchInterval: poll ? ENQUIRY_REFRESH_MS : false,
+  refetchIntervalInBackground: false,
+})
+
+export function useAdminEnquiriesQuery(params?: ListAdminEnquiriesParams, options: EnquiryQueryOptions = {}) {
   return useQuery({
     queryKey: queryKeys.enquiries.list(params as Record<string, unknown> | undefined),
     queryFn: () => fetchAdminEnquiries(params),
+    ...pollingOptions(options),
   })
 }
 
-export function useAdminEnquiryQuery(id?: string | null) {
+export function useAdminEnquiryQuery(id?: string | null, options: EnquiryQueryOptions = {}) {
   return useQuery({
     queryKey: id ? queryKeys.enquiries.detail(id) : ['enquiries', 'detail', 'none'],
     queryFn: () => (id ? fetchAdminEnquiryById(id) : Promise.reject(new Error('No ID provided'))),
     enabled: Boolean(id),
+    ...pollingOptions(options),
+  })
+}
+
+export function useBroadcastEnquiryMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: broadcastEnquiryToVendors,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.enquiries.all })
+    },
   })
 }
 

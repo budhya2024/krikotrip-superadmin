@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { http } from '../lib/http'
 import { queryKeys } from '../lib/query-keys'
+import { expectResponse, isRecord } from '../lib/response-guards'
+import { isVendorLeadStatus, type VendorLeadStatus } from './enquiries'
 
 export type VendorCategory =
   | 'tour_operator'
@@ -202,9 +204,10 @@ export interface AssignVendorLeadInput {
   note?: string | null
 }
 
-export interface RecordVendorLeadResponseInput {
-  decision: 'accepted' | 'declined'
-  note?: string | null
+export interface VendorAssignmentResult {
+  id: string
+  assignedVendorId: string | null
+  vendorLeadStatus: VendorLeadStatus
 }
 
 export interface RecordVendorTourFeedbackInput {
@@ -384,38 +387,18 @@ export async function fetchVendorCompletedTours(
   return res.data
 }
 
+const isVendorAssignmentResult = (value: unknown): value is VendorAssignmentResult =>
+  isRecord(value) &&
+  typeof value.id === 'string' &&
+  (value.assignedVendorId === null || typeof value.assignedVendorId === 'string') &&
+  isVendorLeadStatus(value.vendorLeadStatus)
+
 export async function assignVendorLead(
   enquiryId: string,
   input: AssignVendorLeadInput,
-): Promise<{ id: string; assignedVendorId: string | null; vendorLeadStatus: string }> {
-  const res = (await http.put(
-    `/admin/enquiries/${enquiryId}/vendor-assignment`,
-    input,
-  )) as { data: { id: string; assignedVendorId: string | null; vendorLeadStatus: string } }
-  return res.data
-}
-
-export async function recordVendorLeadResponse(
-  enquiryId: string,
-  input: RecordVendorLeadResponseInput,
-): Promise<{
-  id: string
-  status: string
-  vendorLeadStatus: string
-  vendorRespondedAt: string | null
-}> {
-  const res = (await http.put(
-    `/admin/enquiries/${enquiryId}/vendor-response`,
-    input,
-  )) as {
-    data: {
-      id: string
-      status: string
-      vendorLeadStatus: string
-      vendorRespondedAt: string | null
-    }
-  }
-  return res.data
+): Promise<VendorAssignmentResult> {
+  const res = await http.put(`/admin/enquiries/${enquiryId}/vendor-assignment`, input)
+  return expectResponse(res.data, isVendorAssignmentResult)
 }
 
 export async function recordVendorTourFeedback(
@@ -688,33 +671,6 @@ export function useAssignVendorLeadMutation() {
       })
       queryClient.invalidateQueries({
         queryKey: queryKeys.payments.enquiry(variables.enquiryId),
-      })
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.vendors.all,
-      })
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.notifications.all,
-      })
-    },
-  })
-}
-
-export function useRecordVendorLeadResponseMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      enquiryId,
-      input,
-    }: {
-      enquiryId: string
-      input: RecordVendorLeadResponseInput
-    }) => recordVendorLeadResponse(enquiryId, input),
-    onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.enquiries.detail(variables.enquiryId),
-      })
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.enquiries.all,
       })
       queryClient.invalidateQueries({
         queryKey: queryKeys.vendors.all,

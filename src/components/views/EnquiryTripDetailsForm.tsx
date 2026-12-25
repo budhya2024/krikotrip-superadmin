@@ -50,6 +50,25 @@ const toFormState = (enquiry: AdminEnquiryDetail): TripDetailsFormState => ({
   pickupPoint: enquiry.pickupPoint ?? '',
 });
 
+type TripDetailsTextField = Exclude<keyof TripDetailsFormState, 'travellers'>;
+
+const TRIP_DETAILS_TEXT_FIELDS: ReadonlyArray<TripDetailsTextField> = [
+  'travelDate',
+  'returnDate',
+  'durationPreference',
+  'travelMode',
+  'itineraryStyle',
+  'originCity',
+  'budgetRupees',
+  'hotelCategory',
+  'mealPlan',
+  'pickupPoint',
+];
+
+const isSameFormState = (first: TripDetailsFormState, second: TripDetailsFormState): boolean =>
+  TRIP_DETAILS_TEXT_FIELDS.every((field) => first[field] === second[field]) &&
+  TRAVELLER_GROUPS.every((group) => first.travellers[group.key] === second.travellers[group.key]);
+
 const optionKeyOf = <T extends string>(labels: Record<T, string>, value: string): T | null =>
   Object.keys(labels).find((key): key is T => key === value) ?? null;
 
@@ -96,7 +115,15 @@ const PreferenceSelect: React.FC<{
 );
 
 export const EnquiryTripDetailsForm: React.FC<{ enquiry: AdminEnquiryDetail }> = ({ enquiry }) => {
-  const [form, setForm] = useState<TripDetailsFormState>(() => toFormState(enquiry));
+  const serverForm = toFormState(enquiry);
+  const [syncedForm, setSyncedForm] = useState<TripDetailsFormState>(serverForm);
+  const [form, setForm] = useState<TripDetailsFormState>(serverForm);
+  if (!isSameFormState(serverForm, syncedForm)) {
+    setSyncedForm(serverForm);
+    if (isSameFormState(form, syncedForm)) {
+      setForm(serverForm);
+    }
+  }
   const [formError, setFormError] = useState<string | null>(null);
   const updateTripDetailsMutation = useUpdateEnquiryTripDetailsMutation();
   const travellerTotal = sumTravellers(form.travellers);
@@ -112,6 +139,7 @@ export const EnquiryTripDetailsForm: React.FC<{ enquiry: AdminEnquiryDetail }> =
     }));
 
   const handleSave = async () => {
+    const submittedForm = form;
     const budgetPaise = parseBudgetPaise(form.budgetRupees);
     if (travellerTotal < 1) {
       setFormError('Add at least one traveller.');
@@ -138,6 +166,7 @@ export const EnquiryTripDetailsForm: React.FC<{ enquiry: AdminEnquiryDetail }> =
         mealPlan: textOrNull(form.mealPlan),
         pickupPoint: textOrNull(form.pickupPoint),
       });
+      setSyncedForm(submittedForm);
       toast.success('Trip details updated successfully!');
     } catch (error: unknown) {
       setFormError(toUserMessage(error));
