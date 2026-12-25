@@ -63,8 +63,6 @@ const mobileTabTitles: Record<NavigationKey, string> = {
   settings: 'Settings',
 };
 
-const MAX_BADGE_COUNT = 9;
-
 const isOutside = (container: HTMLElement | null, target: EventTarget | null) =>
   container !== null && target instanceof Node && !container.contains(target);
 
@@ -197,7 +195,7 @@ export const Header: React.FC<HeaderProps> = ({
               <Bell className="w-4 h-4 sm:w-5 sm:h-5" />
               {unreadCount > 0 && (
                 <span className="absolute top-1 right-1 w-4 h-4 text-[10px] font-bold bg-rose-500 text-white rounded-full flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
-                  {unreadCount > MAX_BADGE_COUNT ? `${MAX_BADGE_COUNT}+` : unreadCount}
+                  {unreadCount}
                 </span>
               )}
             </button>

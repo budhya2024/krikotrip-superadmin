@@ -13,20 +13,14 @@ import {
   RotateCcw,
   LayoutGrid,
   List,
-  FolderPlus,
 } from 'lucide-react';
 import type { BlogPost } from '../../types';
 import { useTheme } from '../../context/use-theme';
 import { DeleteConfirmModal } from '../common/DeleteConfirmModal';
-import { CategoryManagerModal } from '../common/CategoryManagerModal';
 import { PaginationBar } from '../common/PaginationBar';
 import { ArticleEditorModal, type SavedArticlePayload } from './ArticleEditorModal';
 import {
   useAdminBlogsQuery,
-  useAdminBlogCategoriesQuery,
-  useCreateBlogCategoryMutation,
-  useUpdateBlogCategoryMutation,
-  useDeleteBlogCategoryMutation,
   useCreateBlogMutation,
   useUpdateBlogMutation,
   usePatchBlogStatusMutation,
@@ -87,7 +81,6 @@ export const BlogView: React.FC = () => {
   const deferredSearch = useDeferredValue(searchQuery.trim());
 
   const [isEditorOpen, setIsEditorOpen] = useState(false);
-  const [isCategoryManagerOpen, setIsCategoryManagerOpen] = useState(false);
   const [editingArticle, setEditingArticle] = useState<BlogPost | null>(null);
   const [deleteTargetBlog, setDeleteTargetBlog] = useState<BlogPost | null>(null);
 
@@ -96,15 +89,11 @@ export const BlogView: React.FC = () => {
     page,
     limit: PAGE_SIZE,
   });
-  const { data: blogCategories = [] } = useAdminBlogCategoriesQuery();
 
   const createMutation = useCreateBlogMutation();
   const updateMutation = useUpdateBlogMutation();
   const patchStatusMutation = usePatchBlogStatusMutation();
   const deleteMutation = useDeleteBlogMutation();
-  const createCategoryMutation = useCreateBlogCategoryMutation();
-  const updateCategoryMutation = useUpdateBlogCategoryMutation();
-  const deleteCategoryMutation = useDeleteBlogCategoryMutation();
 
   const filteredBlogs: BlogPost[] = (blogsResponse?.data ?? []).map(mapAdminBlogToBlogPost);
   const totalArticles = blogsResponse?.meta.total ?? 0;
@@ -216,24 +205,14 @@ export const BlogView: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setIsCategoryManagerOpen(true)}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[4px] text-sm font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-300 dark:hover:border-blue-700 transition-colors shadow-xs cursor-pointer shrink-0"
-          >
-            <FolderPlus className="w-4 h-4" />
-            <span>Manage Categories</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleOpenWrite}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[4px] text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors shadow-xs cursor-pointer shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Write New Article</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleOpenWrite}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[4px] text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors shadow-xs cursor-pointer shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Write New Article</span>
+        </button>
       </div>
 
       <div
@@ -664,21 +643,6 @@ export const BlogView: React.FC = () => {
         <div className="rounded-[4px] border-x border-b border-slate-200 dark:border-slate-800 overflow-hidden">
           {paginationBar}
         </div>
-      )}
-
-      {isCategoryManagerOpen && (
-        <CategoryManagerModal
-          title="Manage Blog Categories"
-          itemLabel="Blog"
-          contentNoun="articles"
-          namePlaceholder="e.g. Travel Guides"
-          categories={blogCategories}
-          isSaving={createCategoryMutation.isPending || updateCategoryMutation.isPending}
-          onClose={() => setIsCategoryManagerOpen(false)}
-          onCreate={(input) => createCategoryMutation.mutateAsync(input)}
-          onUpdate={(id, input) => updateCategoryMutation.mutateAsync({ id, input })}
-          onDelete={(id) => deleteCategoryMutation.mutateAsync(id)}
-        />
       )}
 
       <DeleteConfirmModal

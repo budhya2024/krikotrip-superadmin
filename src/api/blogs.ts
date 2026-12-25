@@ -54,23 +54,6 @@ export interface AdminBlogDetail extends AdminBlogListItem {
   contentMarkdown: string
 }
 
-export interface CreateBlogCategoryInput {
-  name: string
-  slug?: string
-  displayOrder?: number
-}
-
-export interface UpdateBlogCategoryInput {
-  name?: string
-  slug?: string
-  displayOrder?: number
-}
-
-export interface ReorderBlogCategoryItem {
-  id: string
-  displayOrder: number
-}
-
 export interface CreateBlogPostInput {
   title: string
   slug?: string
@@ -148,35 +131,6 @@ export async function fetchAdminBlogCategories(): Promise<AdminBlogCategory[]> {
   return res.data
 }
 
-export async function createAdminBlogCategory(
-  input: CreateBlogCategoryInput,
-): Promise<AdminBlogCategory> {
-  const res = (await http.post('/admin/blog-categories', input)) as {
-    data: AdminBlogCategory
-  }
-  return res.data
-}
-
-export async function updateAdminBlogCategory(
-  id: string,
-  input: UpdateBlogCategoryInput,
-): Promise<AdminBlogCategory> {
-  const res = (await http.put(`/admin/blog-categories/${id}`, input)) as {
-    data: AdminBlogCategory
-  }
-  return res.data
-}
-
-export async function deleteAdminBlogCategory(id: string): Promise<void> {
-  await http.delete(`/admin/blog-categories/${id}`)
-}
-
-export async function reorderAdminBlogCategories(
-  items: ReorderBlogCategoryItem[],
-): Promise<void> {
-  await http.put('/admin/blog-categories/reorder', { items })
-}
-
 export async function fetchAdminBlogs(
   params?: ListAdminBlogsParams,
 ): Promise<AdminBlogListResult> {
@@ -248,49 +202,6 @@ export function useAdminBlogCategoriesQuery() {
     queryKey: queryKeys.blogs.categories,
     queryFn: fetchAdminBlogCategories,
     staleTime: 60_000,
-  })
-}
-
-export function useCreateBlogCategoryMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: createAdminBlogCategory,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.blogs.categories })
-    },
-  })
-}
-
-export function useUpdateBlogCategoryMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: UpdateBlogCategoryInput }) =>
-      updateAdminBlogCategory(id, input),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.blogs.categories })
-      queryClient.invalidateQueries({ queryKey: queryKeys.blogs.all })
-    },
-  })
-}
-
-export function useDeleteBlogCategoryMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: deleteAdminBlogCategory,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.blogs.categories })
-      queryClient.invalidateQueries({ queryKey: queryKeys.blogs.all })
-    },
-  })
-}
-
-export function useReorderBlogCategoriesMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: reorderAdminBlogCategories,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.blogs.categories })
-    },
   })
 }
 

@@ -1,15 +1,6 @@
 import { CheckCircle2, Clock, ShieldCheck, XCircle } from 'lucide-react';
 import type { EnquiryStatus } from '../api/enquiries';
 
-export const ENQUIRY_STATUSES: readonly EnquiryStatus[] = [
-  'new',
-  'pending',
-  'in_progress',
-  'confirmed',
-  'completed',
-  'cancelled',
-];
-
 export function getEnquiryStatusBadge(status: EnquiryStatus) {
   switch (status) {
     case 'new':

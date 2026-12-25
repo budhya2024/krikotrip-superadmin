@@ -54,14 +54,6 @@ const STATUS_LABELS: Record<AdminReviewStatus, string> = {
   hidden: 'Hidden',
 };
 
-const STATUS_BADGE_CLASSES: Record<AdminReviewStatus, string> = {
-  approved:
-    'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
-  pending:
-    'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
-  hidden: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-};
-
 const RATING_FILTER_OPTIONS = [
   { value: '5', label: '5 Stars ★★★★★' },
   { value: '4', label: '4 Stars ★★★★☆' },
@@ -554,14 +546,13 @@ export const ReviewsManagementView: React.FC = () => {
                 <th className="py-3 px-3.5 font-semibold whitespace-nowrap">Tour package</th>
                 <th className="py-3 px-3.5 font-semibold whitespace-nowrap text-center">Rating</th>
                 <th className="py-3 px-3.5 font-semibold whitespace-nowrap">Review Snippet</th>
-                <th className="py-3 px-3.5 font-semibold whitespace-nowrap text-center">Status</th>
                 <th className="py-3 px-3.5 font-semibold whitespace-nowrap text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {reviews.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400">
+                  <td colSpan={7} className="py-12 text-center text-slate-400">
                     <Star className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-700 mb-2" />
                     <p className="font-semibold text-base text-slate-600 dark:text-slate-300">
                       {isLoading ? 'Loading customer reviews...' : 'No customer reviews found'}
@@ -631,14 +622,6 @@ export const ReviewsManagementView: React.FC = () => {
                           "{rev.comment}"
                         </span>
                       </div>
-                    </td>
-
-                    <td className="py-3 px-3.5 whitespace-nowrap text-center">
-                      <span
-                        className={`inline-flex px-2 py-0.5 rounded-[4px] border text-[11px] font-semibold ${STATUS_BADGE_CLASSES[rev.status]}`}
-                      >
-                        {STATUS_LABELS[rev.status]}
-                      </span>
                     </td>
 
                     <td className="py-3 px-3.5 whitespace-nowrap text-right">

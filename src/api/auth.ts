@@ -57,12 +57,3 @@ export async function requestPasswordReset(email: string): Promise<void> {
 export async function resetPasswordWithCode(email: string, code: string, newPassword: string): Promise<void> {
   await http.post('/auth/password/reset', { email, code, newPassword })
 }
-
-export async function requestAdminEmailChange(newEmail: string): Promise<void> {
-  await http.post(`${ADMIN_AUTH_PATH}/email/change`, { newEmail })
-}
-
-export async function confirmAdminEmailChange(newEmail: string, code: string): Promise<AuthUser> {
-  const res = (await http.post(`${ADMIN_AUTH_PATH}/email/change/confirm`, { newEmail, code })) as AuthUserResponse
-  return res.data.user
-}

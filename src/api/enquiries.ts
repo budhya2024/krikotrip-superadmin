@@ -43,7 +43,6 @@ export interface AdminEnquiryListItem {
   unitPricePaise: number | null
   estimatePaise: number | null
   couponDiscountPaise: number
-  loyaltyPointsReserved: number
   loyaltyDiscountPaise: number
   baseCostPaise: number | null
   markupPercent: number | null

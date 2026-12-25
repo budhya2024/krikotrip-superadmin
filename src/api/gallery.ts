@@ -45,16 +45,6 @@ export async function createGalleryItem(input: SaveGalleryItemInput): Promise<Ad
   return res.data
 }
 
-export async function updateGalleryItem(id: string, input: SaveGalleryItemInput): Promise<AdminGalleryItem> {
-  const res = (await http.put(`/admin/gallery/${id}`, input)) as { data: AdminGalleryItem }
-  return res.data
-}
-
-export async function toggleGalleryItemStatus(id: string, isActive: boolean): Promise<AdminGalleryItem> {
-  const res = (await http.patch(`/admin/gallery/${id}/status`, { isActive })) as { data: AdminGalleryItem }
-  return res.data
-}
-
 export async function deleteGalleryItem(id: string): Promise<void> {
   await http.delete(`/admin/gallery/${id}`)
 }
@@ -78,11 +68,5 @@ function useGalleryMutation<TVariables, TResult>(mutationFn: (variables: TVariab
 
 export const useCreateGalleryItemMutation = () =>
   useGalleryMutation((input: SaveGalleryItemInput) => createGalleryItem(input))
-
-export const useUpdateGalleryItemMutation = () =>
-  useGalleryMutation(({ id, input }: { id: string; input: SaveGalleryItemInput }) => updateGalleryItem(id, input))
-
-export const useToggleGalleryItemStatusMutation = () =>
-  useGalleryMutation(({ id, isActive }: { id: string; isActive: boolean }) => toggleGalleryItemStatus(id, isActive))
 
 export const useDeleteGalleryItemMutation = () => useGalleryMutation((id: string) => deleteGalleryItem(id))

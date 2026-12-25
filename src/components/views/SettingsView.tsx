@@ -10,7 +10,6 @@ import {
 } from 'react';
 import {
   AlertCircle,
-  Award,
   BarChart3,
   Bell,
   Building,
@@ -22,7 +21,6 @@ import {
   KeyRound,
   Loader2,
   Lock,
-  Mail,
   Moon,
   Save,
   Share2,
@@ -35,11 +33,7 @@ import type { ThemeMode } from '../../types';
 import { useTheme } from '../../context/use-theme';
 import { useAuth } from '../../auth/use-auth';
 import { ApiError, toUserMessage } from '../../lib/api-error';
-import {
-  changeAdminPassword,
-  confirmAdminEmailChange,
-  requestAdminEmailChange,
-} from '../../api/auth';
+import { changeAdminPassword } from '../../api/auth';
 import { updateAdminProfile, type AdminUser } from '../../api/admin';
 import { uploadAdminImage } from '../../api/media';
 import {
@@ -47,14 +41,12 @@ import {
   useUpdateAdminSettingsMutation,
   type AdminSettings,
   type HomeStatItem,
-  type LoyaltyConfig,
-  type LoyaltyTierConfig,
   type UpdateAdminSettingsInput,
 } from '../../api/settings';
 import { ErrorState, LoadingState } from '../common/StateViews';
 import brandLogo from '../../assets/images/brand-logo.png';
 
-type SettingsTab = 'profile-security' | 'appearance' | 'agency' | 'loyalty';
+type SettingsTab = 'profile-security' | 'appearance' | 'agency';
 
 type FieldTone = 'default' | 'inset' | 'locked';
 
@@ -104,16 +96,8 @@ interface AgencyFormState {
   homeStats: HomeStatItem[];
 }
 
-interface TierCard {
-  tier: LoyaltyTierConfig['tier'];
-  title: string;
-  badge: string;
-  note: string;
-  isLocked: boolean;
-}
-
 const SUCCESS_NOTICE_MS = 3000;
-const ADMIN_PASSWORD_MIN_LENGTH = 14;
+const ADMIN_PASSWORD_MIN_LENGTH = 8;
 const ADMIN_PASSWORD_MAX_LENGTH = 128;
 const AVATAR_MAX_BYTES = 10 * 1024 * 1024;
 const AVATAR_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -122,7 +106,6 @@ const settingsTabs: ReadonlyArray<{ id: SettingsTab; label: string; icon: Lucide
   { id: 'profile-security', label: 'Profile & Password', icon: User },
   { id: 'appearance', label: 'Theme & Logo', icon: Sun },
   { id: 'agency', label: 'Agency & Currency', icon: Building },
-  { id: 'loyalty', label: 'Loyalty & Tiers', icon: Award },
 ];
 
 const fieldBaseClass = 'w-full p-2.5 text-xs sm:text-sm rounded-[4px] border outline-none';
@@ -154,26 +137,6 @@ const passwordRules: readonly PasswordRule[] = [
     label: `Minimum ${ADMIN_PASSWORD_MIN_LENGTH} characters long`,
     error: `New password must be at least ${ADMIN_PASSWORD_MIN_LENGTH} characters long.`,
     isMet: (password) => password.length >= ADMIN_PASSWORD_MIN_LENGTH,
-  },
-  {
-    label: 'Includes a lowercase letter',
-    error: 'New password must include a lowercase letter.',
-    isMet: (password) => /[a-z]/.test(password),
-  },
-  {
-    label: 'Includes an uppercase letter',
-    error: 'New password must include an uppercase letter.',
-    isMet: (password) => /[A-Z]/.test(password),
-  },
-  {
-    label: 'Includes a number',
-    error: 'New password must include a number.',
-    isMet: (password) => /[0-9]/.test(password),
-  },
-  {
-    label: 'Includes a special character',
-    error: 'New password must include a special character.',
-    isMet: (password) => /[^a-zA-Z0-9]/.test(password),
   },
   {
     label: 'Passwords match',
@@ -255,42 +218,6 @@ const agencyToggles: ReadonlyArray<{ key: AgencyToggleKey; title: string; descri
   },
 ];
 
-const defaultLoyaltyConfig: LoyaltyConfig = {
-  pointValuePaise: 100,
-  earnPercent: 1,
-  redeemMaxPercentOfOrder: 100,
-  tiers: [
-    { tier: 'silver_explorer', minLifetimePoints: 0 },
-    { tier: 'gold_explorer', minLifetimePoints: 1000 },
-    { tier: 'platinum_elite', minLifetimePoints: 5000 },
-  ],
-  signupBonusPoints: 0,
-};
-
-const tierCards: readonly TierCard[] = [
-  {
-    tier: 'silver_explorer',
-    title: 'Silver Explorer',
-    badge: 'Default',
-    note: 'Entry-level tier assigned upon customer account creation.',
-    isLocked: true,
-  },
-  {
-    tier: 'gold_explorer',
-    title: 'Gold Explorer',
-    badge: 'Tier 2',
-    note: 'Unlocked after accumulating threshold lifetime points.',
-    isLocked: false,
-  },
-  {
-    tier: 'platinum_elite',
-    title: 'Platinum Elite',
-    badge: 'Top Tier',
-    note: 'Premium recognition for top-spending frequent travelers.',
-    isLocked: false,
-  },
-];
-
 const authErrorMessage = (error: unknown, fallback: string): string =>
   error instanceof ApiError && error.message ? error.message : fallback;
 
@@ -303,11 +230,6 @@ const avatarFileProblem = (file: File): string | null => {
   if (!AVATAR_MIME_TYPES.includes(file.type)) return 'Choose a JPG, PNG or WebP image.';
   if (file.size > AVATAR_MAX_BYTES) return 'Avatar photo exceeds 10MB limit.';
   return null;
-};
-
-const readNumber = (raw: string, fallback: number): number => {
-  const parsed = Number.parseFloat(raw);
-  return Number.isFinite(parsed) ? parsed : fallback;
 };
 
 const toAgencyForm = (settings: AdminSettings): AgencyFormState => ({
@@ -340,20 +262,6 @@ const toAgencyUpdate = (form: AgencyFormState): UpdateAdminSettingsInput => ({
   reviewConfig: { autoApproveVerified: form.autoApproveVerified },
   socialLinks: form.socialLinks,
   homeStats: form.homeStats,
-});
-
-const toLoyaltyForm = (config: LoyaltyConfig): LoyaltyConfig => ({
-  pointValuePaise:
-    typeof config.pointValuePaise === 'number' ? config.pointValuePaise : defaultLoyaltyConfig.pointValuePaise,
-  earnPercent: typeof config.earnPercent === 'number' ? config.earnPercent : defaultLoyaltyConfig.earnPercent,
-  redeemMaxPercentOfOrder:
-    typeof config.redeemMaxPercentOfOrder === 'number'
-      ? config.redeemMaxPercentOfOrder
-      : defaultLoyaltyConfig.redeemMaxPercentOfOrder,
-  tiers:
-    Array.isArray(config.tiers) && config.tiers.length === tierCards.length ? config.tiers : defaultLoyaltyConfig.tiers,
-  signupBonusPoints:
-    typeof config.signupBonusPoints === 'number' ? config.signupBonusPoints : defaultLoyaltyConfig.signupBonusPoints,
 });
 
 const useFormStatus = () => {
@@ -456,18 +364,15 @@ const FieldLabel = ({ htmlFor, text }: { htmlFor: string; text: string }) => (
 
 interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'className'> {
   label: string;
-  hint?: string;
   tone?: FieldTone;
-  containerClassName?: string;
 }
 
-const TextField = ({ label, hint, tone = 'default', containerClassName, ...inputProps }: TextFieldProps) => {
+const TextField = ({ label, tone = 'default', ...inputProps }: TextFieldProps) => {
   const id = useId();
   return (
-    <div className={containerClassName}>
+    <div>
       <FieldLabel htmlFor={id} text={label} />
       <input {...inputProps} id={id} className={`${fieldBaseClass} ${fieldToneClasses[tone]}`} />
-      {hint && <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{hint}</p>}
     </div>
   );
 };
@@ -568,11 +473,10 @@ interface SubmitButtonProps {
   label: string;
   sizeClass: string;
   isPending?: boolean;
-  disabled?: boolean;
 }
 
-const SubmitButton = ({ icon: Icon, label, sizeClass, isPending = false, disabled = false }: SubmitButtonProps) => (
-  <button type="submit" disabled={isPending || disabled} className={`${primaryButtonClass} ${sizeClass}`}>
+const SubmitButton = ({ icon: Icon, label, sizeClass, isPending = false }: SubmitButtonProps) => (
+  <button type="submit" disabled={isPending} className={`${primaryButtonClass} ${sizeClass}`}>
     {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Icon className="w-4 h-4" />}
     <span>{label}</span>
   </button>
@@ -810,7 +714,7 @@ const PasswordCard = () => {
       aside={
         <div className="flex items-center gap-1.5 text-xs text-slate-400 font-semibold">
           <KeyRound className="w-4 h-4 text-amber-500" />
-          <span>Argon2id Hashed</span>
+          <span>Encrypted SHA-256</span>
         </div>
       }
     >
@@ -865,129 +769,12 @@ const PasswordCard = () => {
   );
 };
 
-const EmailChangeCard = () => {
-  const { adminUser, emailCodesEnabled, refreshSession } = useAuth();
-  const [newEmail, setNewEmail] = useState('');
-  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
-  const [code, setCode] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [status, setStatus] = useState<FormStatus | null>(null);
-
-  const resetEmailChange = () => {
-    setPendingEmail(null);
-    setCode('');
-    setNewEmail('');
-  };
-
-  const confirmChange = async (email: string) => {
-    try {
-      const user = await confirmAdminEmailChange(email, code.trim());
-      await refreshSession();
-      resetEmailChange();
-      setStatus({ tone: 'success', message: `Your admin email is now ${user.email}.` });
-    } catch (error: unknown) {
-      setStatus({ tone: 'error', message: authErrorMessage(error, 'Invalid or expired code. Please try again.') });
-    }
-  };
-
-  const requestChange = async () => {
-    const targetEmail = newEmail.trim().toLowerCase();
-    if (!targetEmail.includes('@')) {
-      setStatus({ tone: 'error', message: 'Please enter a valid email address.' });
-      return;
-    }
-    if (targetEmail === adminUser?.email.toLowerCase()) {
-      setStatus({ tone: 'error', message: 'New email cannot be the same as your current email.' });
-      return;
-    }
-    try {
-      await requestAdminEmailChange(targetEmail);
-      setPendingEmail(targetEmail);
-      setStatus({
-        tone: 'success',
-        message: `We sent a 6-digit code to ${targetEmail}. Enter it below to confirm the change.`,
-      });
-    } catch (error: unknown) {
-      setStatus({
-        tone: 'error',
-        message: authErrorMessage(error, 'Unable to send the confirmation code. Please try again.'),
-      });
-    }
-  };
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setStatus(null);
-    setIsSubmitting(true);
-    await (pendingEmail ? confirmChange(pendingEmail) : requestChange());
-    setIsSubmitting(false);
-  };
-
-  return (
-    <SettingsCard
-      icon={Mail}
-      title="Change Admin Email"
-      subtitle={
-        emailCodesEnabled ? 'Confirm the new address with a code sent to it' : 'Available once email delivery is set up'
-      }
-    >
-      <StatusNotice status={status} />
-
-      {emailCodesEnabled && (
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <TextField
-            label="New Admin Email Address *"
-            type="email"
-            required
-            placeholder="new-admin@krikotrips.com"
-            tone={pendingEmail ? 'locked' : 'default'}
-            disabled={pendingEmail !== null}
-            value={pendingEmail ?? newEmail}
-            onChange={(event) => setNewEmail(event.target.value)}
-            hint="The change takes effect only after you enter the code sent to the new address."
-            containerClassName="max-w-md"
-          />
-
-          {pendingEmail && (
-            <div className="flex items-end gap-3">
-              <TextField
-                label="Confirmation Code *"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                required
-                value={code}
-                onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
-                containerClassName="w-40"
-              />
-              <button type="button" onClick={resetEmailChange} className={`${linkButtonClass} text-blue-600 pb-3`}>
-                Use a different email
-              </button>
-            </div>
-          )}
-
-          <div className="flex justify-end pt-2">
-            <SubmitButton
-              icon={Mail}
-              label={pendingEmail ? 'Confirm Email Change' : 'Send Confirmation Code'}
-              sizeClass="px-5 py-2"
-              isPending={isSubmitting}
-              disabled={pendingEmail ? code.length !== 6 : !newEmail}
-            />
-          </div>
-        </form>
-      )}
-    </SettingsCard>
-  );
-};
-
 const ProfileSecurityTab = () => {
   const { adminUser, refreshSession } = useAuth();
   return (
     <div className="space-y-6">
       {adminUser && <ProfileCard adminUser={adminUser} refreshSession={refreshSession} />}
       <PasswordCard />
-      <EmailChangeCard />
     </div>
   );
 };
@@ -1300,134 +1087,6 @@ const AgencySettingsForm = ({ settings }: { settings: AdminSettings }) => {
   );
 };
 
-const LoyaltySettingsForm = ({ settings }: { settings: AdminSettings }) => {
-  const [config, setConfig] = useState<LoyaltyConfig>(() => toLoyaltyForm(settings.loyaltyConfig));
-  const updateSettings = useUpdateAdminSettingsMutation();
-  const { status, showSuccess, showError, clearStatus } = useFormStatus();
-
-  const updateConfig = (changes: Partial<LoyaltyConfig>) => setConfig((previous) => ({ ...previous, ...changes }));
-
-  const updateTierThreshold = (tier: LoyaltyTierConfig['tier'], points: number) =>
-    setConfig((previous) => ({
-      ...previous,
-      tiers: previous.tiers.map((entry) => (entry.tier === tier ? { ...entry, minLifetimePoints: points } : entry)),
-    }));
-
-  const tierThreshold = (tier: LoyaltyTierConfig['tier']): number =>
-    config.tiers.find((entry) => entry.tier === tier)?.minLifetimePoints ?? 0;
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    clearStatus();
-    try {
-      await updateSettings.mutateAsync({ loyaltyConfig: config });
-      showSuccess('Loyalty program rules, earn rates, and membership tiers updated successfully!');
-    } catch (error: unknown) {
-      showError(toUserMessage(error));
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <StatusNotice status={status} />
-
-      <SettingsCard
-        icon={Award}
-        title="Point Valuation & Earning Rules"
-        subtitle="Configure point redemption monetary value and automated earnings for completed trips"
-        spacing="snug"
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
-          <TextField
-            label="1 Point Value (₹) *"
-            type="number"
-            step="0.01"
-            min="0.01"
-            required
-            value={config.pointValuePaise / 100}
-            onChange={(event) =>
-              updateConfig({ pointValuePaise: Math.max(1, Math.round(readNumber(event.target.value, 0) * 100)) })
-            }
-            hint={`Monetary value in rupees per loyalty point (${config.pointValuePaise} paise).`}
-          />
-          <TextField
-            label="Earn Rate (%) *"
-            type="number"
-            step="0.1"
-            min="0"
-            max="100"
-            required
-            value={config.earnPercent}
-            onChange={(event) => updateConfig({ earnPercent: readNumber(event.target.value, 0) })}
-            hint="Percentage of completed booking final price credited as points."
-          />
-          <TextField
-            label="Max Order Redemption (%) *"
-            type="number"
-            step="1"
-            min="1"
-            max="100"
-            required
-            value={config.redeemMaxPercentOfOrder}
-            onChange={(event) =>
-              updateConfig({
-                redeemMaxPercentOfOrder: Math.min(100, Math.max(1, Math.round(readNumber(event.target.value, 100)))),
-              })
-            }
-            hint="Maximum percentage of an order price that can be paid via points."
-          />
-        </div>
-
-        <TextField
-          label="Sign-up Bonus Points"
-          type="number"
-          step="1"
-          min="0"
-          value={config.signupBonusPoints}
-          onChange={(event) =>
-            updateConfig({ signupBonusPoints: Math.max(0, Math.round(readNumber(event.target.value, 0))) })
-          }
-          hint="Bonus points credited automatically when a new customer verifies their account."
-          containerClassName="max-w-xs"
-        />
-      </SettingsCard>
-
-      <SettingsCard
-        icon={Shield}
-        title="Membership Tier Thresholds"
-        subtitle="Minimum lifetime points required to attain Silver, Gold, and Platinum status"
-        spacing="snug"
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {tierCards.map((card) => (
-            <InsetCard key={card.tier} title={card.title} badge={card.badge} footnote={card.note}>
-              <TextField
-                label="Minimum Lifetime Points"
-                type="number"
-                min={card.isLocked ? undefined : '1'}
-                required={!card.isLocked}
-                disabled={card.isLocked}
-                tone={card.isLocked ? 'locked' : 'inset'}
-                value={tierThreshold(card.tier)}
-                onChange={(event) => updateTierThreshold(card.tier, Math.round(readNumber(event.target.value, 0)))}
-              />
-            </InsetCard>
-          ))}
-        </div>
-      </SettingsCard>
-
-      <div className="flex justify-end">
-        <SubmitButton
-          icon={Save}
-          label="Save Loyalty Settings"
-          sizeClass="px-6 py-2.5"
-          isPending={updateSettings.isPending}
-        />
-      </div>
-    </form>
-  );
-};
-
 export const SettingsView = () => {
   const [activeTab, setActiveTab] = useState<SettingsTab>('profile-security');
 
@@ -1466,9 +1125,6 @@ export const SettingsView = () => {
       {activeTab === 'appearance' && <AppearanceTab />}
       {activeTab === 'agency' && (
         <AdminSettingsGate>{(settings) => <AgencySettingsForm settings={settings} />}</AdminSettingsGate>
-      )}
-      {activeTab === 'loyalty' && (
-        <AdminSettingsGate>{(settings) => <LoyaltySettingsForm settings={settings} />}</AdminSettingsGate>
       )}
     </div>
   );

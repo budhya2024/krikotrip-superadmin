@@ -25,13 +25,12 @@ import {
   Tag,
   Loader2,
   AlertCircle,
-  ShieldCheck,
   FileText,
   Star,
 } from 'lucide-react';
 import { toUserMessage } from '../../lib/api-error';
 import { FOCUS_PARAM } from '../../lib/navigation';
-import { ENQUIRY_STATUSES, getEnquiryStatusBadge } from '../../lib/enquiry-status';
+import { getEnquiryStatusBadge } from '../../lib/enquiry-status';
 import { getDestinationBadgeStyle } from '../../lib/destinations';
 import { formatDateTime, formatInr, fromPaise, toPaise } from '../../lib/format';
 import { calculateAdminQuote } from '../../lib/pricing';
@@ -66,18 +65,14 @@ const ALL = 'All';
 const DEFAULT_MARKUP_PERCENT = 15;
 const DEFAULT_TAX_PERCENT = 5;
 
-type StatusFilter = EnquiryStatus | typeof ALL;
+type FilterableStatus = Exclude<EnquiryStatus, 'completed'>;
+type StatusFilter = FilterableStatus | typeof ALL;
 
-const STATUS_FILTER_ORDER: readonly EnquiryStatus[] = [
-  'pending',
-  'new',
-  'in_progress',
-  'confirmed',
-  'completed',
-  'cancelled',
-];
+const STATUS_FILTER_ORDER: readonly FilterableStatus[] = ['pending', 'new', 'in_progress', 'confirmed', 'cancelled'];
 
-const STATUS_FILTER_STYLES: Record<EnquiryStatus, { label: string; icon: React.ReactNode; badgeColor: string }> = {
+const LIFECYCLE_STATUSES: readonly EnquiryStatus[] = ['new', 'in_progress', 'confirmed', 'cancelled'];
+
+const STATUS_FILTER_STYLES: Record<FilterableStatus, { label: string; icon: React.ReactNode; badgeColor: string }> = {
   pending: {
     label: 'Pending',
     icon: <Clock className="w-4 h-4 text-amber-500" />,
@@ -97,11 +92,6 @@ const STATUS_FILTER_STYLES: Record<EnquiryStatus, { label: string; icon: React.R
     label: 'Confirmed',
     icon: <CheckCircle2 className="w-4 h-4 text-emerald-500" />,
     badgeColor: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
-  },
-  completed: {
-    label: 'Completed',
-    icon: <ShieldCheck className="w-4 h-4 text-blue-500" />,
-    badgeColor: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
   },
   cancelled: {
     label: 'Cancelled',
@@ -272,7 +262,7 @@ const PricingModal: React.FC<PricingModalProps> = ({ enquiry, onClose }) => {
 
           <div className="grid grid-cols-2 gap-3 text-sm">
             <ModalNumberField
-              label="Taxes / GST (%)"
+              label="Taxes / VAT (%)"
               hint="Government taxes"
               value={taxPercent}
               max={100}
@@ -366,12 +356,7 @@ const CancelEnquiryModal: React.FC<CancelEnquiryModalProps> = ({ enquiryId, onCl
         className="w-full max-w-md rounded-[4px] border p-6 bg-white border-slate-200 text-slate-900 dark:bg-slate-900 dark:border-slate-800 dark:text-white"
       >
         <div className="flex items-center justify-between pb-3.5 border-b border-slate-200 dark:border-slate-800">
-          <div>
-            <h3 className="font-semibold text-base">Cancel Booking Enquiry</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Any reserved loyalty points or discounts go back to the guest.
-            </p>
-          </div>
+          <h3 className="font-semibold text-base">Cancel Booking Enquiry</h3>
           <button
             type="button"
             onClick={onClose}
@@ -648,7 +633,7 @@ export const BookingEnquiryView: React.FC = () => {
   };
 
   const changeStatusFilter = (value: string) => {
-    setStatusFilter(ENQUIRY_STATUSES.find((status) => status === value) ?? ALL);
+    setStatusFilter(STATUS_FILTER_ORDER.find((status) => status === value) ?? ALL);
     setPage(1);
   };
 
@@ -1164,7 +1149,7 @@ export const BookingEnquiryView: React.FC = () => {
                           </span>
                         </div>
                         <div className={drawerCardClassName}>
-                          <span className="text-slate-400 block text-[10px]">Taxes / GST</span>
+                          <span className="text-slate-400 block text-[10px]">Taxes / VAT</span>
                           <span className="font-semibold text-slate-800 dark:text-slate-200">
                             {formatOptionalPercent(selectedEnquiryDetail.taxPercent)}
                           </span>
@@ -1394,7 +1379,7 @@ export const BookingEnquiryView: React.FC = () => {
 
                     <DrawerSection icon={<Tag className="w-4 h-4 text-blue-600" />} title="Booking Status Lifecycle">
                       <div className="flex items-center gap-2 flex-wrap">
-                        {ENQUIRY_STATUSES.map((status) => {
+                        {LIFECYCLE_STATUSES.map((status) => {
                           const isCurrent = selectedEnquiryDetail.status === status;
                           const isAllowed = selectedEnquiryDetail.allowedTransitions.includes(status);
                           return (

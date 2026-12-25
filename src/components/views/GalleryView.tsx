@@ -5,9 +5,6 @@ import {
   Trash2,
   Maximize2,
   X,
-  Edit2,
-  Eye,
-  EyeOff,
   Loader2,
   AlertCircle,
   Image as ImageIcon,
@@ -18,8 +15,6 @@ import { PaginationBar } from '../common/PaginationBar'
 import {
   useGalleryItemsQuery,
   useCreateGalleryItemMutation,
-  useUpdateGalleryItemMutation,
-  useToggleGalleryItemStatusMutation,
   useDeleteGalleryItemMutation,
   type AdminGalleryItem,
 } from '../../api/gallery'
@@ -35,20 +30,17 @@ const overlayButtonClassName = 'p-1.5 rounded-[4px] bg-black/60 hover:bg-black/8
 
 const photoLabel = (item: AdminGalleryItem): string => item.title ?? item.location ?? 'Gallery photo'
 
-interface PhotoFormProps {
-  photo: AdminGalleryItem | null
+interface UploadPhotoFormProps {
   onClose: () => void
 }
 
-const PhotoForm: React.FC<PhotoFormProps> = ({ photo, onClose }) => {
+const UploadPhotoForm: React.FC<UploadPhotoFormProps> = ({ onClose }) => {
   const createMutation = useCreateGalleryItemMutation()
-  const updateMutation = useUpdateGalleryItemMutation()
-  const [imageUrl, setImageUrl] = useState(photo?.imageUrl ?? '')
-  const [imageMediaId, setImageMediaId] = useState(photo?.imageMediaId ?? '')
-  const [title, setTitle] = useState(photo?.title ?? '')
-  const [location, setLocation] = useState(photo?.location ?? '')
+  const [imageUrl, setImageUrl] = useState('')
+  const [imageMediaId, setImageMediaId] = useState('')
+  const [title, setTitle] = useState('')
+  const [location, setLocation] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const isSaving = createMutation.isPending || updateMutation.isPending
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -56,18 +48,13 @@ const PhotoForm: React.FC<PhotoFormProps> = ({ photo, onClose }) => {
       setError('Please choose a photo')
       return
     }
-    const input = {
-      imageMediaId,
-      title: title.trim() || null,
-      location: location.trim() || null,
-      isActive: photo?.isActive ?? true,
-    }
     try {
-      if (photo) {
-        await updateMutation.mutateAsync({ id: photo.id, input })
-      } else {
-        await createMutation.mutateAsync(input)
-      }
+      await createMutation.mutateAsync({
+        imageMediaId,
+        title: title.trim() || null,
+        location: location.trim() || null,
+        isActive: true,
+      })
       onClose()
     } catch (err: unknown) {
       setError(toUserMessage(err))
@@ -78,7 +65,7 @@ const PhotoForm: React.FC<PhotoFormProps> = ({ photo, onClose }) => {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 overflow-y-auto">
       <div className={`w-full max-w-md p-6 my-8 text-slate-900 dark:text-white ${panelClassName}`}>
         <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-          <h3 className="font-semibold text-base">{photo ? 'Edit Photo' : 'Upload Photo'}</h3>
+          <h3 className="font-semibold text-base">Upload Photo</h3>
           <button
             type="button"
             onClick={onClose}
@@ -152,10 +139,10 @@ const PhotoForm: React.FC<PhotoFormProps> = ({ photo, onClose }) => {
             </button>
             <button
               type="submit"
-              disabled={isSaving}
+              disabled={createMutation.isPending}
               className="px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-[4px] disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
             >
-              {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+              {createMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
               <span>Save Photo</span>
             </button>
           </div>
@@ -168,10 +155,9 @@ const PhotoForm: React.FC<PhotoFormProps> = ({ photo, onClose }) => {
 export const GalleryView: React.FC = () => {
   const [page, setPage] = useState(1)
   const { data: galleryResult, isLoading } = useGalleryItemsQuery({ page, limit: PHOTOS_PER_PAGE })
-  const toggleStatusMutation = useToggleGalleryItemStatusMutation()
   const deleteItemMutation = useDeleteGalleryItemMutation()
 
-  const [formPhoto, setFormPhoto] = useState<AdminGalleryItem | null | undefined>(undefined)
+  const [isUploadOpen, setIsUploadOpen] = useState(false)
   const [activePreview, setActivePreview] = useState<AdminGalleryItem | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<AdminGalleryItem | null>(null)
 
@@ -194,7 +180,7 @@ export const GalleryView: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => setFormPhoto(null)}
+          onClick={() => setIsUploadOpen(true)}
           className="flex items-center justify-center gap-2 px-4 py-2 rounded-[4px] text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-colors cursor-pointer"
         >
           <UploadCloud className="w-4 h-4" />
@@ -228,14 +214,6 @@ export const GalleryView: React.FC = () => {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
 
-                {!item.isActive && (
-                  <div className="absolute top-3 left-3">
-                    <span className="px-2.5 py-1 rounded-[4px] text-xs font-semibold bg-amber-500 text-white">
-                      Hidden
-                    </span>
-                  </div>
-                )}
-
                 <div className="absolute top-3 right-3 flex items-center gap-1.5">
                   <button
                     type="button"
@@ -244,22 +222,6 @@ export const GalleryView: React.FC = () => {
                     title="Preview"
                   >
                     <Maximize2 className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFormPhoto(item)}
-                    className={overlayButtonClassName}
-                    title="Edit Photo"
-                  >
-                    <Edit2 className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => toggleStatusMutation.mutate({ id: item.id, isActive: !item.isActive })}
-                    className={overlayButtonClassName}
-                    title={item.isActive ? 'Hide from Website' : 'Show on Website'}
-                  >
-                    {item.isActive ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
                   </button>
                   <button
                     type="button"
@@ -305,9 +267,7 @@ export const GalleryView: React.FC = () => {
         </div>
       )}
 
-      {formPhoto !== undefined && (
-        <PhotoForm key={formPhoto?.id ?? 'new'} photo={formPhoto} onClose={() => setFormPhoto(undefined)} />
-      )}
+      {isUploadOpen && <UploadPhotoForm onClose={() => setIsUploadOpen(false)} />}
 
       {activePreview && (
         <div

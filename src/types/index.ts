@@ -153,14 +153,3 @@ export interface HomePageFaq {
   isActive: boolean;
 }
 
-export interface ManagedCategory {
-  id: string
-  name: string
-  slug: string
-  displayOrder: number
-}
-
-export interface ManagedCategoryInput {
-  name: string
-  displayOrder: number
-}
