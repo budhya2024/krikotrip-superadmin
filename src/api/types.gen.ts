@@ -14040,6 +14040,7 @@ export interface paths {
                                 assignedVendorId: string | null;
                                 /** @enum {string} */
                                 vendorLeadStatus: "unassigned" | "sent_to_vendor" | "accepted" | "declined";
+                                vendorCollectionReset: boolean;
                             };
                         };
                     };

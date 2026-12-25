@@ -22,6 +22,8 @@ import { DrawerSection } from './EnquiryDrawerSection';
 const VENDOR_LOOKUP_LIMIT = 100;
 const TOUR_RATING_STARS = [1, 2, 3, 4, 5];
 const DEFAULT_TOUR_RATING = 5;
+const VENDOR_COLLECTION_RESET_NOTICE =
+  '"Vendor may collect payments" was turned off and the vendor payment parts now go to KrikoTrip. Turn it on again in Payments once agreed with the new partner.';
 
 const pillClassName = 'inline-flex items-center px-2 py-0.5 rounded-[4px] font-semibold text-[10px]';
 
@@ -103,7 +105,7 @@ export const EnquiryVendorDispatchSection: React.FC<EnquiryVendorDispatchSection
     try {
       setVendorActionError(null);
       setIsConfirmingVendorRemoval(false);
-      await assignVendorMutation.mutateAsync({
+      const result = await assignVendorMutation.mutateAsync({
         enquiryId: enquiry.id,
         input: { vendorId: selectedVendorId || null },
       });
@@ -111,6 +113,9 @@ export const EnquiryVendorDispatchSection: React.FC<EnquiryVendorDispatchSection
         toast.success('Vendor partner removed from this lead.');
       } else {
         toast.success(`Trip ${currentVendorId ? 'reassigned' : 'assigned'} to ${selectedVendorName}.`);
+      }
+      if (result.vendorCollectionReset) {
+        toast.info(VENDOR_COLLECTION_RESET_NOTICE, { duration: 8000 });
       }
     } catch (error: unknown) {
       setVendorActionError(toUserMessage(error));

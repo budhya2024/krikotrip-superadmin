@@ -208,6 +208,7 @@ export interface VendorAssignmentResult {
   id: string
   assignedVendorId: string | null
   vendorLeadStatus: VendorLeadStatus
+  vendorCollectionReset: boolean
 }
 
 export interface RecordVendorTourFeedbackInput {
@@ -391,7 +392,8 @@ const isVendorAssignmentResult = (value: unknown): value is VendorAssignmentResu
   isRecord(value) &&
   typeof value.id === 'string' &&
   (value.assignedVendorId === null || typeof value.assignedVendorId === 'string') &&
-  isVendorLeadStatus(value.vendorLeadStatus)
+  isVendorLeadStatus(value.vendorLeadStatus) &&
+  typeof value.vendorCollectionReset === 'boolean'
 
 export async function assignVendorLead(
   enquiryId: string,
