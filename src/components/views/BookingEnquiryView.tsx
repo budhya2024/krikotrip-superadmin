@@ -58,6 +58,14 @@ import {
 } from '../../api/vendors';
 import { useDestinationsQuery } from '../../api/destinations';
 import { BookingPaymentsSection } from './BookingPaymentsSection';
+import { DrawerSection } from './EnquiryDrawerSection';
+import { EnquiryTripDetailsForm } from './EnquiryTripDetailsForm';
+import {
+  drawerCardClassName,
+  drawerInputClassName,
+  drawerLabelClassName,
+  textActionClassName,
+} from './enquiry-drawer-styles';
 
 const PAGE_SIZE = 20;
 const PAGE_WINDOW = 2;
@@ -100,12 +108,6 @@ const STATUS_FILTER_STYLES: Record<FilterableStatus, { label: string; icon: Reac
   },
 };
 
-const textActionClassName =
-  'text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:no-underline disabled:cursor-not-allowed';
-const drawerCardClassName = 'p-2 rounded-[4px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700';
-const drawerLabelClassName = 'text-slate-400 block text-[11px]';
-const drawerInputClassName =
-  'w-full p-2 text-xs rounded-[4px] border outline-none font-medium bg-white border-slate-200 text-slate-900 focus:border-blue-600 dark:bg-slate-800 dark:border-slate-700 dark:text-white dark:focus:border-blue-500';
 const modalInputClassName =
   'w-full p-2 rounded-[4px] border outline-none font-medium bg-slate-50 border-slate-200 text-slate-900 dark:bg-slate-800 dark:border-slate-700 dark:text-white';
 const modalCancelButtonClassName =
@@ -147,29 +149,6 @@ const lifecycleActiveClassName = (status: EnquiryStatus): string => {
       return 'bg-blue-600 text-white border-blue-600';
   }
 };
-
-interface DrawerSectionProps {
-  icon: React.ReactNode;
-  title: string;
-  action?: React.ReactNode;
-  className?: string;
-  children: React.ReactNode;
-}
-
-const DrawerSection: React.FC<DrawerSectionProps> = ({ icon, title, action, className = '', children }) => (
-  <div
-    className={`p-4 rounded-[4px] border space-y-3 bg-slate-50/70 border-slate-200 dark:bg-slate-800/40 dark:border-slate-700/80 ${className}`}
-  >
-    <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-700">
-      <div className="flex items-center gap-2">
-        {icon}
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">{title}</h4>
-      </div>
-      {action}
-    </div>
-    {children}
-  </div>
-);
 
 interface ModalNumberFieldProps {
   label: string;
@@ -461,14 +440,7 @@ export const BookingEnquiryView: React.FC = () => {
   const [cancelEnquiryId, setCancelEnquiryId] = useState<string | null>(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
 
-  const [tripForm, setTripForm] = useState({
-    hotelCategory: '',
-    mealPlan: '',
-    pickupPoint: '',
-    travelDate: '',
-    travellers: 1,
-    assignedVendorId: '',
-  });
+  const [selectedVendorId, setSelectedVendorId] = useState('');
 
   const [adminNotesText, setAdminNotesText] = useState('');
 
@@ -479,14 +451,7 @@ export const BookingEnquiryView: React.FC = () => {
   const [syncedEnquiryDetail, setSyncedEnquiryDetail] = useState<AdminEnquiryDetail | undefined>();
   if (selectedEnquiryDetail && selectedEnquiryDetail !== syncedEnquiryDetail) {
     setSyncedEnquiryDetail(selectedEnquiryDetail);
-    setTripForm({
-      hotelCategory: selectedEnquiryDetail.hotelCategory || '',
-      mealPlan: selectedEnquiryDetail.mealPlan || '',
-      pickupPoint: selectedEnquiryDetail.pickupPoint || '',
-      travelDate: selectedEnquiryDetail.travelDate || '',
-      travellers: selectedEnquiryDetail.travellers || 1,
-      assignedVendorId: selectedEnquiryDetail.assignedVendorId || '',
-    });
+    setSelectedVendorId(selectedEnquiryDetail.assignedVendorId || '');
     setAdminNotesText(selectedEnquiryDetail.adminNotes || '');
     setIsConfirmingVendorRemoval(false);
   }
@@ -513,26 +478,9 @@ export const BookingEnquiryView: React.FC = () => {
     }
   };
 
-  const handleSaveTripDetails = async () => {
-    if (!selectedEnquiryDetail) return;
-    try {
-      await updateTripDetailsMutation.mutateAsync({
-        id: selectedEnquiryDetail.id,
-        hotelCategory: tripForm.hotelCategory || null,
-        mealPlan: tripForm.mealPlan || null,
-        pickupPoint: tripForm.pickupPoint || null,
-        travelDate: tripForm.travelDate || null,
-        travellers: tripForm.travellers,
-      });
-      toast.success('Trip details updated successfully!');
-    } catch (error: unknown) {
-      toast.error(toUserMessage(error));
-    }
-  };
-
   const currentVendorId = selectedEnquiryDetail?.assignedVendorId ?? '';
-  const vendorSelectionChanged = tripForm.assignedVendorId !== currentVendorId;
-  const removesVendor = vendorSelectionChanged && !tripForm.assignedVendorId;
+  const vendorSelectionChanged = selectedVendorId !== currentVendorId;
+  const removesVendor = vendorSelectionChanged && !selectedVendorId;
   const currentVendorName = allVendors.find((vendor) => vendor.id === currentVendorId)?.businessName ?? 'the current partner';
   const vendorButtonLabel = removesVendor ? 'Remove Partner' : currentVendorId ? 'Change Partner' : 'Assign Partner';
 
@@ -548,7 +496,7 @@ export const BookingEnquiryView: React.FC = () => {
       await assignVendorMutation.mutateAsync({
         enquiryId: selectedEnquiryDetail.id,
         input: {
-          vendorId: tripForm.assignedVendorId || null,
+          vendorId: selectedVendorId || null,
         },
       });
       toast.success(removesVendor ? 'Vendor partner removed from this lead.' : 'Lead sent to the vendor partner.');
@@ -1185,10 +1133,10 @@ export const BookingEnquiryView: React.FC = () => {
                         </div>
 
                         <select
-                          value={tripForm.assignedVendorId}
+                          value={selectedVendorId}
                           onChange={(e) => {
                             setIsConfirmingVendorRemoval(false);
-                            setTripForm({ ...tripForm, assignedVendorId: e.target.value });
+                            setSelectedVendorId(e.target.value);
                           }}
                           className="w-full px-2.5 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
                         >
@@ -1410,54 +1358,10 @@ export const BookingEnquiryView: React.FC = () => {
                       )}
                     </DrawerSection>
 
-                    <DrawerSection
-                      icon={<MapPin className="w-4 h-4 text-blue-600" />}
-                      title="Trip Details"
-                      action={
-                        <button
-                          type="button"
-                          disabled={updateTripDetailsMutation.isPending}
-                          onClick={handleSaveTripDetails}
-                          className={textActionClassName}
-                        >
-                          {updateTripDetailsMutation.isPending ? 'Saving...' : 'Save Trip Details'}
-                        </button>
-                      }
-                    >
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                        <div>
-                          <label className={`${drawerLabelClassName} mb-1`}>Hotel / Stay Category</label>
-                          <input
-                            type="text"
-                            value={tripForm.hotelCategory}
-                            onChange={(e) => setTripForm({ ...tripForm, hotelCategory: e.target.value })}
-                            placeholder="e.g. 4-Star Luxury Resort"
-                            className={drawerInputClassName}
-                          />
-                        </div>
-                        <div>
-                          <label className={`${drawerLabelClassName} mb-1`}>Meal Plan</label>
-                          <input
-                            type="text"
-                            value={tripForm.mealPlan}
-                            onChange={(e) => setTripForm({ ...tripForm, mealPlan: e.target.value })}
-                            placeholder="e.g. MAP (Breakfast & Dinner)"
-                            className={drawerInputClassName}
-                          />
-                        </div>
-                        <div className="sm:col-span-2">
-                          <label className={`${drawerLabelClassName} mb-1`}>Pickup Point / Transfers</label>
-                          <input
-                            type="text"
-                            value={tripForm.pickupPoint}
-                            onChange={(e) => setTripForm({ ...tripForm, pickupPoint: e.target.value })}
-                            placeholder="e.g. Airport Arrival Terminal"
-                            className={drawerInputClassName}
-                          />
-                        </div>
-                      </div>
-                    </DrawerSection>
-
+                    <EnquiryTripDetailsForm
+                      key={`${selectedEnquiryDetail.id}:${selectedEnquiryDetail.updatedAt}`}
+                      enquiry={selectedEnquiryDetail}
+                    />
                     <BookingPaymentsSection enquiryId={selectedEnquiryDetail.id} />
 
                     <DrawerSection

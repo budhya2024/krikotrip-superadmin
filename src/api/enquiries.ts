@@ -23,6 +23,14 @@ export type EnquiryPaymentStatus =
   | 'paid'
   | 'refunded'
 
+export type TripDurationPreference = '3_4_days' | '5_6_days' | '7_8_days' | '8_10_days'
+
+export type TripTravelMode = 'flights' | 'train'
+
+export type TripItineraryStyle = 'relaxed' | 'easy' | 'balanced' | 'packed'
+
+export type TravellerGroupKey = 'adults' | 'children' | 'infants' | 'seniors'
+
 export interface AdminEnquiryListItem {
   id: string
   reference: string
@@ -38,6 +46,16 @@ export interface AdminEnquiryListItem {
   phone: string
   travelDate: string | null
   travellers: number
+  adults: number | null
+  children: number | null
+  infants: number | null
+  seniors: number | null
+  durationPreference: TripDurationPreference | null
+  travelMode: TripTravelMode | null
+  itineraryStyle: TripItineraryStyle | null
+  returnDate: string | null
+  originCity: string | null
+  budgetPaise: number | null
   status: EnquiryStatus
   paymentStatus: EnquiryPaymentStatus
   unitPricePaise: number | null
@@ -139,6 +157,16 @@ export interface UpdateEnquiryTripDetailsInput {
   pickupPoint?: string | null
   travelDate?: string | null
   travellers?: number
+  adults?: number | null
+  children?: number | null
+  infants?: number | null
+  seniors?: number | null
+  durationPreference?: TripDurationPreference | null
+  travelMode?: TripTravelMode | null
+  itineraryStyle?: TripItineraryStyle | null
+  returnDate?: string | null
+  originCity?: string | null
+  budgetPaise?: number | null
   adminNotes?: string | null
 }
 
@@ -192,14 +220,8 @@ export async function updateAdminEnquiryPricing(
 export async function updateAdminEnquiryTripDetails(
   input: UpdateEnquiryTripDetailsInput,
 ): Promise<AdminEnquiryDetail> {
-  const res = (await http.patch(`/admin/enquiries/${input.id}/trip-details`, {
-    hotelCategory: input.hotelCategory,
-    mealPlan: input.mealPlan,
-    pickupPoint: input.pickupPoint,
-    travelDate: input.travelDate,
-    travellers: input.travellers,
-    adminNotes: input.adminNotes,
-  })) as unknown as AdminEnquiryDetailResponse
+  const { id, ...tripDetails } = input
+  const res = (await http.patch(`/admin/enquiries/${id}/trip-details`, tripDetails)) as unknown as AdminEnquiryDetailResponse
   return res.data
 }
 
