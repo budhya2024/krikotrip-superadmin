@@ -154,7 +154,7 @@ export interface CreateAdminVendorInput {
   status?: VendorStatus
   portalAccess?: boolean
   portalRole?: VendorPortalRole
-  destinationIds?: string[]
+  destinationId: string
   notes?: string | null
 }
 
@@ -282,10 +282,10 @@ export async function giveAdminVendorPortalLogin(id: string): Promise<VendorPort
 
 export async function updateAdminVendorTerritories(
   id: string,
-  destinationIds: string[],
+  destinationId: string,
 ): Promise<AdminVendorDetail> {
   const res = (await http.put(`/admin/vendors/${id}/territories`, {
-    destinationIds,
+    destinationId,
   })) as { data: AdminVendorDetail }
   return res.data
 }
@@ -519,13 +519,8 @@ export function useGiveVendorPortalLoginMutation() {
 export function useUpdateVendorTerritoriesMutation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({
-      id,
-      destinationIds,
-    }: {
-      id: string
-      destinationIds: string[]
-    }) => updateAdminVendorTerritories(id, destinationIds),
+    mutationFn: ({ id, destinationId }: { id: string; destinationId: string }) =>
+      updateAdminVendorTerritories(id, destinationId),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.vendors.all })
       queryClient.setQueryData(queryKeys.vendors.detail(data.id), data)

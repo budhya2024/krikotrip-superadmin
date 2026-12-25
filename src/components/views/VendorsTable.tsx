@@ -111,8 +111,8 @@ const TerritoryCell: React.FC<{ vendor: AdminVendorItem; onEdit: () => void }> =
           event.stopPropagation();
           onEdit();
         }}
-        aria-label={`Edit territories of ${vendor.businessName}`}
-        title="Edit territories"
+        aria-label={`Change destination of ${vendor.businessName}`}
+        title="Change destination"
         className="p-1 rounded-[4px] text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
       >
         <Pencil className="w-3.5 h-3.5" />

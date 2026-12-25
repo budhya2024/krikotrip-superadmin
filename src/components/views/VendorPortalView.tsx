@@ -80,8 +80,8 @@ export const VendorPortalView: React.FC = () => {
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [deleteTargetVendor, setDeleteTargetVendor] = useState<AdminVendorItem | null>(null);
 
-  const [editingVendorForDest, setEditingVendorForDest] = useState<{ id: string; name: string; destinationIds: string[] } | null>(null);
-  const [selectedDestIds, setSelectedDestIds] = useState<string[]>([]);
+  const [editingVendorForDest, setEditingVendorForDest] = useState<{ id: string; name: string; currentCount: number } | null>(null);
+  const [selectedDestId, setSelectedDestId] = useState('');
 
   const [businessName, setBusinessName] = useState('');
   const [contactPerson, setContactPerson] = useState('');
@@ -91,7 +91,7 @@ export const VendorPortalView: React.FC = () => {
   const [category, setCategory] = useState<VendorCategory>('tour_operator');
   const [commissionPercent, setCommissionPercent] = useState<number>(12);
   const [givePortalLogin, setGivePortalLogin] = useState(false);
-  const [regDestinationIds, setRegDestinationIds] = useState<string[]>([]);
+  const [regDestinationId, setRegDestinationId] = useState('');
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -161,7 +161,7 @@ export const VendorPortalView: React.FC = () => {
     setCategory('tour_operator');
     setCommissionPercent(12);
     setGivePortalLogin(false);
-    setRegDestinationIds([]);
+    setRegDestinationId('');
     setNotes('');
     setFormError(null);
     setIsAddModalOpen(true);
@@ -171,6 +171,10 @@ export const VendorPortalView: React.FC = () => {
     e.preventDefault();
     if (!businessName.trim() || !contactPerson.trim() || !email.trim() || !phone.trim() || !location.trim()) {
       setFormError('Please fill out all required fields');
+      return;
+    }
+    if (!regDestinationId) {
+      setFormError("Please choose the vendor's destination");
       return;
     }
     setFormError(null);
@@ -187,7 +191,7 @@ export const VendorPortalView: React.FC = () => {
         status: 'pending_approval',
         portalAccess: false,
         portalRole: 'vendor_admin',
-        destinationIds: regDestinationIds,
+        destinationId: regDestinationId,
         notes: notes.trim() || null,
       });
 
@@ -211,18 +215,15 @@ export const VendorPortalView: React.FC = () => {
   };
 
   const handleOpenDestModal = (vendor: { id: string; businessName: string; territories?: Array<{ id: string }> }) => {
-    setEditingVendorForDest({
-      id: vendor.id,
-      name: vendor.businessName,
-      destinationIds: vendor.territories ? vendor.territories.map((t) => t.id) : [],
-    });
-    setSelectedDestIds(vendor.territories ? vendor.territories.map((t) => t.id) : []);
+    const territories = vendor.territories ?? [];
+    setEditingVendorForDest({ id: vendor.id, name: vendor.businessName, currentCount: territories.length });
+    setSelectedDestId(territories.length === 1 ? territories[0].id : '');
   };
 
-  const handleSaveDestinations = () => {
-    if (!editingVendorForDest) return;
+  const handleSaveDestination = () => {
+    if (!editingVendorForDest || !selectedDestId) return;
     updateTerritoriesMutation.mutate(
-      { id: editingVendorForDest.id, destinationIds: selectedDestIds },
+      { id: editingVendorForDest.id, destinationId: selectedDestId },
       { onSuccess: () => setEditingVendorForDest(null) },
     );
   };
@@ -640,34 +641,28 @@ export const VendorPortalView: React.FC = () => {
               </label>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
-                  Authorized Destination Territories
+                <label
+                  htmlFor="registerVendorDestination"
+                  className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                >
+                  Destination <span className="text-red-500">*</span>
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-3 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/30 max-h-40 overflow-y-auto">
-                  {destinationsList.map((dest) => {
-                    const checked = regDestinationIds.includes(dest.id);
-                    return (
-                      <label
-                        key={dest.id}
-                        className="flex items-center gap-2 text-xs cursor-pointer select-none"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setRegDestinationIds([...regDestinationIds, dest.id]);
-                            } else {
-                              setRegDestinationIds(regDestinationIds.filter((id) => id !== dest.id));
-                            }
-                          }}
-                          className="rounded-[4px] text-blue-600 w-3.5 h-3.5"
-                        />
-                        <span className="truncate">{dest.name}</span>
-                      </label>
-                    );
-                  })}
-                </div>
+                <select
+                  id="registerVendorDestination"
+                  value={regDestinationId}
+                  onChange={(e) => setRegDestinationId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                >
+                  <option value="">Select a destination</option>
+                  {destinationsList.map((dest) => (
+                    <option key={dest.id} value={dest.id}>
+                      {dest.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Each vendor covers one destination. You choose which vendor gets each lead of that destination.
+                </p>
               </div>
 
               <div>
@@ -820,7 +815,7 @@ export const VendorPortalView: React.FC = () => {
               }`}
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-              <h3 className="text-base font-bold">Edit Destination Territories</h3>
+              <h3 className="text-base font-bold">Change Destination</h3>
               <button
                 type="button"
                 onClick={() => setEditingVendorForDest(null)}
@@ -831,12 +826,17 @@ export const VendorPortalView: React.FC = () => {
             </div>
 
             <p className="text-xs text-slate-500 mt-2">
-              Select all destination territories serviced by <strong>{editingVendorForDest.name}</strong>:
+              Choose the one destination <strong>{editingVendorForDest.name}</strong> covers.
             </p>
+            {editingVendorForDest.currentCount > 1 && (
+              <p className="text-xs text-amber-700 dark:text-amber-400 mt-2">
+                This vendor covers {editingVendorForDest.currentCount} destinations today. Saving keeps only the one you choose.
+              </p>
+            )}
 
             <div className="space-y-2.5 mt-4 max-h-60 overflow-y-auto p-1">
               {destinationsList.map((dest) => {
-                const checked = selectedDestIds.includes(dest.id);
+                const checked = selectedDestId === dest.id;
                 return (
                   <label
                     key={dest.id}
@@ -847,16 +847,11 @@ export const VendorPortalView: React.FC = () => {
                   >
                     <div className="flex items-center gap-2">
                       <input
-                        type="checkbox"
+                        type="radio"
+                        name="vendorDestination"
                         checked={checked}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedDestIds([...selectedDestIds, dest.id]);
-                          } else {
-                            setSelectedDestIds(selectedDestIds.filter((id) => id !== dest.id));
-                          }
-                        }}
-                        className="rounded-[4px] text-blue-600 w-4 h-4 cursor-pointer"
+                        onChange={() => setSelectedDestId(dest.id)}
+                        className="text-blue-600 w-4 h-4 cursor-pointer"
                       />
                       <span className="font-semibold">{dest.name}</span>
                     </div>
@@ -878,11 +873,11 @@ export const VendorPortalView: React.FC = () => {
               </button>
               <button
                 type="button"
-                disabled={updateTerritoriesMutation.isPending}
-                onClick={handleSaveDestinations}
+                disabled={updateTerritoriesMutation.isPending || !selectedDestId}
+                onClick={handleSaveDestination}
                 className="px-5 py-2 rounded-[4px] bg-blue-600 text-white font-semibold hover:bg-blue-700 cursor-pointer disabled:opacity-50"
               >
-                {updateTerritoriesMutation.isPending ? 'Saving...' : 'Save Territories'}
+                {updateTerritoriesMutation.isPending ? 'Saving...' : 'Save Destination'}
               </button>
             </div>
           </div>

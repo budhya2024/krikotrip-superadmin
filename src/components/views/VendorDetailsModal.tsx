@@ -402,7 +402,7 @@ export const VendorDetailsModal: React.FC<VendorDetailsModalProps> = ({
                         onClick={() => onOpenDestModal(vendor)}
                         className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
                       >
-                        Edit Territories
+                        Change Destination
                       </button>
                     )}
                   </div>
