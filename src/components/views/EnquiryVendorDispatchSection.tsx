@@ -34,8 +34,10 @@ interface EnquiryVendorDispatchSectionProps {
 const isOpenEnquiry = (enquiry: AdminEnquiryDetail): boolean =>
   enquiry.status !== 'completed' && enquiry.status !== 'cancelled';
 
+const isActiveVendor = (vendor: AdminVendorItem): boolean => vendor.status === 'active';
+
 const coversDestination = (vendor: AdminVendorItem, destinationId: string | null): boolean =>
-  vendor.status === 'active' && destinationId !== null && vendor.territories.some((territory) => territory.id === destinationId);
+  isActiveVendor(vendor) && destinationId !== null && vendor.territories.some((territory) => territory.id === destinationId);
 
 const vendorOptionLabel = (vendor: AdminVendorItem): string =>
   `${vendor.businessName} (${vendor.assignedDestinations.join(', ')})`;
@@ -86,15 +88,17 @@ export const EnquiryVendorDispatchSection: React.FC<EnquiryVendorDispatchSection
     setIsConfirmingVendorRemoval(false);
   }
 
-  const authorizedVendors = vendors.filter((vendor) => coversDestination(vendor, enquiry.destinationId));
-  const otherVendors = vendors.filter((vendor) => !coversDestination(vendor, enquiry.destinationId));
+  const selectableVendors = vendors.filter((vendor) => isActiveVendor(vendor) || vendor.id === currentVendorId);
+  const authorizedVendors = selectableVendors.filter((vendor) => coversDestination(vendor, enquiry.destinationId));
+  const otherVendors = selectableVendors.filter((vendor) => !coversDestination(vendor, enquiry.destinationId));
   const selectedVendorName = vendors.find((vendor) => vendor.id === selectedVendorId)?.businessName ?? 'the partner';
   const currentVendorName = enquiry.assignedVendorName ?? 'the current partner';
 
   const vendorSelectionChanged = selectedVendorId !== currentVendorId;
   const removesVendor = vendorSelectionChanged && !selectedVendorId;
   const vendorButtonLabel = removesVendor ? 'Remove Partner' : currentVendorId ? 'Reassign Partner' : 'Assign Partner';
-  const canBroadcast = isOpenEnquiry(enquiry) && !isOwnedByVendor(enquiry);
+  const isTripOpen = isOpenEnquiry(enquiry);
+  const canBroadcast = isTripOpen && !isOwnedByVendor(enquiry);
 
   const handleAssignVendor = async () => {
     if (!vendorSelectionChanged) return;
@@ -193,25 +197,30 @@ export const EnquiryVendorDispatchSection: React.FC<EnquiryVendorDispatchSection
           >
             Assigned Vendor Partner
           </label>
-          <button
-            type="button"
-            disabled={assignVendorMutation.isPending || !vendorSelectionChanged || isConfirmingVendorRemoval}
-            onClick={() => void handleAssignVendor()}
-            title={vendorSelectionChanged ? undefined : 'Pick a different vendor from the list first'}
-            className={`text-[10px] font-semibold hover:underline cursor-pointer disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed ${removesVendor ? 'text-rose-600 dark:text-rose-400' : 'text-blue-600 dark:text-blue-400'}`}
-          >
-            {assignVendorMutation.isPending ? 'Saving...' : vendorButtonLabel}
-          </button>
+          {isTripOpen ? (
+            <button
+              type="button"
+              disabled={assignVendorMutation.isPending || !vendorSelectionChanged || isConfirmingVendorRemoval}
+              onClick={() => void handleAssignVendor()}
+              title={vendorSelectionChanged ? undefined : 'Pick a different vendor from the list first'}
+              className={`text-[10px] font-semibold hover:underline cursor-pointer disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed ${removesVendor ? 'text-rose-600 dark:text-rose-400' : 'text-blue-600 dark:text-blue-400'}`}
+            >
+              {assignVendorMutation.isPending ? 'Saving...' : vendorButtonLabel}
+            </button>
+          ) : (
+            <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">This trip is closed.</span>
+          )}
         </div>
 
         <select
           id={`vendor-partner-${enquiry.id}`}
-          value={selectedVendorId}
+          value={isTripOpen ? selectedVendorId : currentVendorId}
+          disabled={!isTripOpen}
           onChange={(event) => {
             setIsConfirmingVendorRemoval(false);
             setSelectedVendorId(event.target.value);
           }}
-          className="w-full px-2.5 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+          className="w-full px-2.5 py-1.5 rounded-[4px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <option value="">No vendor assigned</option>
           {authorizedVendors.length > 0 && (
@@ -232,7 +241,7 @@ export const EnquiryVendorDispatchSection: React.FC<EnquiryVendorDispatchSection
           </optgroup>
         </select>
 
-        {isConfirmingVendorRemoval && (
+        {isTripOpen && isConfirmingVendorRemoval && (
           <div className="mt-2 p-2.5 rounded-[4px] border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 text-[11px] space-y-2">
             <p className="text-rose-800 dark:text-rose-300">
               Remove {currentVendorName} from this lead? They can no longer work on this trip and it goes back to waiting
