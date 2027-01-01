@@ -4,9 +4,13 @@ import { queryKeys } from '../lib/query-keys'
 
 export interface AdminOffer {
   id: string
+  title: string
+  badgeLabel: string | null
   photoMediaId: string
   photoUrl: string | null
   linkUrl: string
+  validFrom: string | null
+  validUntil: string | null
   displayOrder: number
   isActive: boolean
   createdAt: string
@@ -14,15 +18,23 @@ export interface AdminOffer {
 }
 
 export interface CreateOfferInput {
+  title: string
+  badgeLabel?: string | null
   photoMediaId: string
   linkUrl: string
+  validFrom?: string | null
+  validUntil?: string | null
   displayOrder?: number
   isActive?: boolean
 }
 
 export interface UpdateOfferInput {
+  title: string
+  badgeLabel?: string | null
   photoMediaId: string
   linkUrl: string
+  validFrom?: string | null
+  validUntil?: string | null
   displayOrder?: number
   isActive?: boolean
 }
