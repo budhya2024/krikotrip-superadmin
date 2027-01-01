@@ -1,6 +1,7 @@
 import React, { useId, useRef, useState } from 'react';
 import { AlertCircle, Loader2, RefreshCw, Upload } from 'lucide-react';
 import { uploadAdminImage } from '../../api/media';
+import { toUserMessage } from '../../lib/api-error';
 import { useTheme } from '../../context/use-theme';
 
 interface ImageUploadFieldProps {
@@ -71,8 +72,8 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
       const result = await uploadAdminImage(file, purpose, setUploadProgress);
       onChange(result.url, result.id);
       setLastSelectedFile(null);
-    } catch {
-      setUploadError('Failed to upload image. Please try again.');
+    } catch (error: unknown) {
+      setUploadError(toUserMessage(error));
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) {

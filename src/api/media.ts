@@ -1,5 +1,7 @@
 import { http } from '../lib/http'
 
+const IMAGE_UPLOAD_TIMEOUT_MS = 180_000
+
 export interface UploadImageResponse {
   id: string
   url: string
@@ -36,6 +38,7 @@ export async function uploadAdminImage(
   formData.append('purpose', purpose)
 
   const response = (await http.post('/admin/media/images', formData, {
+    timeout: IMAGE_UPLOAD_TIMEOUT_MS,
     headers: {
       'Content-Type': 'multipart/form-data',
     },

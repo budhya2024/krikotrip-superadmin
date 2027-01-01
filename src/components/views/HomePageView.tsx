@@ -394,13 +394,9 @@ export const HomePageView: React.FC = () => {
 
   const [isOfferModalOpen, setIsOfferModalOpen] = useState(false);
   const [editingOffer, setEditingOffer] = useState<AdminOffer | null>(null);
-  const [offerTitle, setOfferTitle] = useState('');
-  const [offerBadgeLabel, setOfferBadgeLabel] = useState('');
   const [offerPhoto, setOfferPhoto] = useState('');
   const [offerPhotoMediaId, setOfferPhotoMediaId] = useState('');
   const [offerLink, setOfferLink] = useState('');
-  const [offerValidFrom, setOfferValidFrom] = useState('');
-  const [offerValidUntil, setOfferValidUntil] = useState('');
 
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const [editingVideo, setEditingVideo] = useState<AdminVideo | null>(null);
@@ -452,42 +448,30 @@ export const HomePageView: React.FC = () => {
 
   const handleOpenAddOffer = () => {
     setEditingOffer(null);
-    setOfferTitle('');
-    setOfferBadgeLabel('');
     setOfferPhoto('');
     setOfferPhotoMediaId('');
     setOfferLink('');
-    setOfferValidFrom('');
-    setOfferValidUntil('');
     setIsOfferModalOpen(true);
   };
 
   const handleOpenEditOffer = (offer: AdminOffer) => {
     setEditingOffer(offer);
-    setOfferTitle(offer.title);
-    setOfferBadgeLabel(offer.badgeLabel ?? '');
     setOfferPhoto(offer.photoUrl ?? '');
     setOfferPhotoMediaId(offer.photoMediaId);
     setOfferLink(offer.linkUrl);
-    setOfferValidFrom(offer.validFrom ?? '');
-    setOfferValidUntil(offer.validUntil ?? '');
     setIsOfferModalOpen(true);
   };
 
   const handleSaveOffer = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!offerTitle.trim() || !offerLink.trim() || !offerPhotoMediaId) {
-      toast.error('Please fill all required fields and upload a banner image');
+    if (!offerLink.trim() || !offerPhotoMediaId) {
+      toast.error('Please upload a banner image and add the target link');
       return;
     }
 
     const payload = {
-      title: offerTitle.trim(),
-      badgeLabel: offerBadgeLabel.trim() || null,
       photoMediaId: offerPhotoMediaId,
       linkUrl: offerLink.trim(),
-      validFrom: offerValidFrom || null,
-      validUntil: offerValidUntil || null,
       isActive: editingOffer?.isActive ?? true,
       displayOrder: editingOffer ? editingOffer.displayOrder : offers.length + 1,
     };
@@ -909,7 +893,7 @@ export const HomePageView: React.FC = () => {
                     {offer.photoUrl && (
                       <img
                         src={offer.photoUrl}
-                        alt={offer.title}
+                        alt="Offer banner"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
                     )}
@@ -930,7 +914,7 @@ export const HomePageView: React.FC = () => {
                       />
                       <RowActions
                         onEdit={() => handleOpenEditOffer(offer)}
-                        onDelete={() => setDeleteTarget({ id: offer.id, title: offer.title, type: 'Offer' })}
+                        onDelete={() => setDeleteTarget({ id: offer.id, title: offer.linkUrl, type: 'Offer' })}
                         editTitle="Edit photo or link"
                         deleteTitle="Delete offer banner"
                       />
@@ -1227,50 +1211,6 @@ export const HomePageView: React.FC = () => {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className={FIELD_LABEL_CLASS}>Offer Title *</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Kashmir Summer Sale"
-                value={offerTitle}
-                onChange={(e) => setOfferTitle(e.target.value)}
-                className={`${FIELD_INPUT_CLASS} font-semibold`}
-              />
-            </div>
-            <div>
-              <label className={FIELD_LABEL_CLASS}>Badge Label</label>
-              <input
-                type="text"
-                placeholder="e.g. FLAT 25% OFF"
-                value={offerBadgeLabel}
-                onChange={(e) => setOfferBadgeLabel(e.target.value)}
-                className={`${FIELD_INPUT_CLASS} font-semibold`}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className={FIELD_LABEL_CLASS}>Valid From</label>
-              <input
-                type="date"
-                value={offerValidFrom}
-                onChange={(e) => setOfferValidFrom(e.target.value)}
-                className={`${FIELD_INPUT_CLASS} font-medium`}
-              />
-            </div>
-            <div>
-              <label className={FIELD_LABEL_CLASS}>Valid Until</label>
-              <input
-                type="date"
-                value={offerValidUntil}
-                onChange={(e) => setOfferValidUntil(e.target.value)}
-                className={`${FIELD_INPUT_CLASS} font-medium`}
-              />
-            </div>
-          </div>
         </HomeModal>
       )}
 

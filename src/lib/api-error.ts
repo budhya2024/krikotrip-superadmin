@@ -1,3 +1,5 @@
+import { AxiosError, isAxiosError } from 'axios'
+
 export interface ApiErrorPayload {
   code: string
   message: string
@@ -40,6 +42,12 @@ const firstFieldError = (details: unknown): string | null => {
   return null
 }
 
+const isTimeoutError = (error: unknown): boolean =>
+  isAxiosError(error) && (error.code === AxiosError.ECONNABORTED || error.code === AxiosError.ETIMEDOUT)
+
+const isNetworkError = (error: unknown): boolean =>
+  isAxiosError(error) && error.code === AxiosError.ERR_NETWORK
+
 export const toUserMessage = (error: unknown): string => {
   if (error instanceof ApiError) {
     const fieldMessage = firstFieldError(error.details)
@@ -64,6 +72,12 @@ export const toUserMessage = (error: unknown): string => {
       default:
         return error.message || 'An unexpected error occurred.'
     }
+  }
+  if (isTimeoutError(error)) {
+    return 'The request took too long. Check your internet connection and try again.'
+  }
+  if (isNetworkError(error)) {
+    return 'Could not reach the server. Check your internet connection and try again.'
   }
   if (error instanceof Error) {
     return error.message

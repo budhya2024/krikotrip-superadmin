@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react'
 import { AlertCircle, Loader2, Plus, X } from 'lucide-react'
 import { uploadAdminImage } from '../../api/media'
+import { toUserMessage } from '../../lib/api-error'
 import { useTheme } from '../../context/use-theme'
 import type { GalleryImage } from '../../types'
 
@@ -65,8 +66,8 @@ export const ImageGalleryField: React.FC<ImageGalleryFieldProps> = ({
         })
         uploaded.push({ id: result.id, url: result.url })
       }
-    } catch {
-      setUploadError('Failed to upload photo. Please try again.')
+    } catch (error: unknown) {
+      setUploadError(toUserMessage(error))
     } finally {
       if (uploaded.length > 0) onChange([...images, ...uploaded])
       setUploadProgress(null)

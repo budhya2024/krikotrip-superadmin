@@ -5325,7 +5325,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Active offers within validity window */
+                /** @description Active offers */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -5335,14 +5335,10 @@ export interface paths {
                             data: {
                                 /** Format: uuid */
                                 id: string;
-                                title: string;
-                                badgeLabel: string | null;
                                 photoUrl: string | null;
                                 /** Format: uuid */
                                 photoMediaId: string;
                                 linkUrl: string;
-                                validFrom: string | null;
-                                validUntil: string | null;
                                 displayOrder: number;
                             }[];
                         };
@@ -5385,14 +5381,10 @@ export interface paths {
                             data: {
                                 /** Format: uuid */
                                 id: string;
-                                title: string;
-                                badgeLabel: string | null;
                                 /** Format: uuid */
                                 photoMediaId: string;
                                 photoUrl: string | null;
                                 linkUrl: string;
-                                validFrom: string | null;
-                                validUntil: string | null;
                                 displayOrder: number;
                                 isActive: boolean;
                                 createdAt: string;
@@ -5431,13 +5423,9 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        title: string;
-                        badgeLabel?: string | null;
                         /** Format: uuid */
                         photoMediaId: string;
                         linkUrl: string;
-                        validFrom?: string | null;
-                        validUntil?: string | null;
                         /** @default 0 */
                         displayOrder: number;
                         /** @default true */
@@ -5456,14 +5444,10 @@ export interface paths {
                             data: {
                                 /** Format: uuid */
                                 id: string;
-                                title: string;
-                                badgeLabel: string | null;
                                 /** Format: uuid */
                                 photoMediaId: string;
                                 photoUrl: string | null;
                                 linkUrl: string;
-                                validFrom: string | null;
-                                validUntil: string | null;
                                 displayOrder: number;
                                 isActive: boolean;
                                 createdAt: string;
@@ -5525,14 +5509,10 @@ export interface paths {
                             data: {
                                 /** Format: uuid */
                                 id: string;
-                                title: string;
-                                badgeLabel: string | null;
                                 /** Format: uuid */
                                 photoMediaId: string;
                                 photoUrl: string | null;
                                 linkUrl: string;
-                                validFrom: string | null;
-                                validUntil: string | null;
                                 displayOrder: number;
                                 isActive: boolean;
                                 createdAt: string;
@@ -5572,13 +5552,9 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        title?: string;
-                        badgeLabel?: string | null;
                         /** Format: uuid */
                         photoMediaId?: string;
                         linkUrl?: string;
-                        validFrom?: string | null;
-                        validUntil?: string | null;
                         displayOrder?: number;
                         isActive?: boolean;
                     };
@@ -5595,14 +5571,10 @@ export interface paths {
                             data: {
                                 /** Format: uuid */
                                 id: string;
-                                title: string;
-                                badgeLabel: string | null;
                                 /** Format: uuid */
                                 photoMediaId: string;
                                 photoUrl: string | null;
                                 linkUrl: string;
-                                validFrom: string | null;
-                                validUntil: string | null;
                                 displayOrder: number;
                                 isActive: boolean;
                                 createdAt: string;
@@ -5697,14 +5669,10 @@ export interface paths {
                             data: {
                                 /** Format: uuid */
                                 id: string;
-                                title: string;
-                                badgeLabel: string | null;
                                 /** Format: uuid */
                                 photoMediaId: string;
                                 photoUrl: string | null;
                                 linkUrl: string;
-                                validFrom: string | null;
-                                validUntil: string | null;
                                 displayOrder: number;
                                 isActive: boolean;
                                 createdAt: string;
@@ -5756,14 +5724,10 @@ export interface paths {
                             data: {
                                 /** Format: uuid */
                                 id: string;
-                                title: string;
-                                badgeLabel: string | null;
                                 /** Format: uuid */
                                 photoMediaId: string;
                                 photoUrl: string | null;
                                 linkUrl: string;
-                                validFrom: string | null;
-                                validUntil: string | null;
                                 displayOrder: number;
                                 isActive: boolean;
                                 createdAt: string;
