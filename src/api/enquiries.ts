@@ -95,11 +95,18 @@ export interface AdminEnquiryListItem {
   assignedVendorName: string | null
   vendorLeadStatus: VendorLeadStatus
   openOfferCount: number
+  offer: LeadOffer | null
   confirmedAt: string | null
   completedAt: string | null
   cancelledAt: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface LeadOffer {
+  id: string | null
+  title: string
+  badgeLabel: string | null
 }
 
 export interface AdminEnquiryDetail extends AdminEnquiryListItem {

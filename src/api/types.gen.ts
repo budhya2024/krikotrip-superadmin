@@ -10240,6 +10240,7 @@ export interface paths {
                         message?: string | null;
                         pagePath?: string | null;
                         couponCode?: string | null;
+                        offerId?: string | null;
                         /** @default false */
                         redeemLoyaltyPoints: boolean;
                     };
@@ -10472,6 +10473,7 @@ export interface paths {
                         travellers?: number;
                         adults?: number | null;
                         children?: number | null;
+                        offerId?: string | null;
                     };
                 };
             };
@@ -10897,6 +10899,11 @@ export interface paths {
                                 /** @enum {string} */
                                 vendorLeadStatus: "unassigned" | "sent_to_vendor" | "accepted" | "declined";
                                 openOfferCount: number;
+                                offer: {
+                                    id: string | null;
+                                    title: string;
+                                    badgeLabel: string | null;
+                                } | null;
                                 confirmedAt: string | null;
                                 completedAt: string | null;
                                 cancelledAt: string | null;
@@ -11026,6 +11033,11 @@ export interface paths {
                                 /** @enum {string} */
                                 vendorLeadStatus: "unassigned" | "sent_to_vendor" | "accepted" | "declined";
                                 openOfferCount: number;
+                                offer: {
+                                    id: string | null;
+                                    title: string;
+                                    badgeLabel: string | null;
+                                } | null;
                                 confirmedAt: string | null;
                                 completedAt: string | null;
                                 cancelledAt: string | null;
@@ -11283,6 +11295,11 @@ export interface paths {
                                 /** @enum {string} */
                                 vendorLeadStatus: "unassigned" | "sent_to_vendor" | "accepted" | "declined";
                                 openOfferCount: number;
+                                offer: {
+                                    id: string | null;
+                                    title: string;
+                                    badgeLabel: string | null;
+                                } | null;
                                 confirmedAt: string | null;
                                 completedAt: string | null;
                                 cancelledAt: string | null;
@@ -11422,6 +11439,11 @@ export interface paths {
                                 /** @enum {string} */
                                 vendorLeadStatus: "unassigned" | "sent_to_vendor" | "accepted" | "declined";
                                 openOfferCount: number;
+                                offer: {
+                                    id: string | null;
+                                    title: string;
+                                    badgeLabel: string | null;
+                                } | null;
                                 confirmedAt: string | null;
                                 completedAt: string | null;
                                 cancelledAt: string | null;

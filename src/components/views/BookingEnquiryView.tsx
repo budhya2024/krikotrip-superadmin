@@ -52,6 +52,7 @@ import { useDestinationsQuery } from '../../api/destinations';
 import { vendorLeadShortStatus } from '../../lib/vendor-leads';
 import { BookingPaymentsSection } from './BookingPaymentsSection';
 import { DrawerSection } from './EnquiryDrawerSection';
+import { EnquiryOfferTag } from './EnquiryOfferTag';
 import { EnquiryTripDetailsForm } from './EnquiryTripDetailsForm';
 import { EnquiryVendorDispatchSection } from './EnquiryVendorDispatchSection';
 import {
@@ -768,6 +769,11 @@ export const BookingEnquiryView: React.FC = () => {
                       <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 font-normal">
                         {enq.packageTitle ? 'Tour Package' : 'No package selected'}
                       </div>
+                      {enq.offer && (
+                        <div className="mt-1">
+                          <EnquiryOfferTag offer={enq.offer} />
+                        </div>
+                      )}
                     </td>
 
                     <td className="py-3.5 px-3 whitespace-nowrap text-xs text-slate-700 dark:text-slate-300">
@@ -973,6 +979,12 @@ export const BookingEnquiryView: React.FC = () => {
                         <h4 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-snug">
                           {packageLabel(selectedEnquiryDetail)}
                         </h4>
+                        {selectedEnquiryDetail.offer && (
+                          <div className="mt-2 space-y-1">
+                            <span className={drawerLabelClassName}>Came from offer</span>
+                            <EnquiryOfferTag offer={selectedEnquiryDetail.offer} size="md" />
+                          </div>
+                        )}
                         <div className="grid grid-cols-2 gap-2 mt-2 text-xs">
                           <div className={drawerCardClassName}>
                             <span className={drawerLabelClassName}>Travel Date</span>
