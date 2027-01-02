@@ -1,7 +1,12 @@
 import React, { useRef, useState } from 'react'
 import { AlertCircle, Loader2, Plus, X } from 'lucide-react'
 import { uploadAdminImage } from '../../api/media'
-import { toUserMessage } from '../../lib/api-error'
+import {
+  IMAGE_UPLOAD_ACCEPT,
+  IMAGE_UPLOAD_HINT,
+  findImageFileProblem,
+  toImageUploadMessage,
+} from '../../lib/image-upload'
 import { useTheme } from '../../context/use-theme'
 import type { GalleryImage } from '../../types'
 
@@ -13,15 +18,9 @@ interface ImageGalleryFieldProps {
   maxImages: number
 }
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024
-
-const findFileError = (file: File): string | null => {
-  if (file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg')) {
-    return 'SVG images are not supported. Use PNG, JPG, or WebP.'
-  }
-  if (!file.type.startsWith('image/')) return `${file.name} is not an image.`
-  if (file.size > MAX_FILE_BYTES) return `${file.name} exceeds the 10MB limit.`
-  return null
+const describeFileProblem = (file: File): string | null => {
+  const problem = findImageFileProblem(file)
+  return problem && `"${file.name}": ${problem}`
 }
 
 export const ImageGalleryField: React.FC<ImageGalleryFieldProps> = ({
@@ -50,7 +49,7 @@ export const ImageGalleryField: React.FC<ImageGalleryFieldProps> = ({
       return
     }
 
-    const fileError = files.map(findFileError).find((error) => error !== null)
+    const fileError = files.map(describeFileProblem).find((problem) => problem !== null)
     if (fileError) {
       setUploadError(fileError)
       return
@@ -67,7 +66,7 @@ export const ImageGalleryField: React.FC<ImageGalleryFieldProps> = ({
         uploaded.push({ id: result.id, url: result.url })
       }
     } catch (error: unknown) {
-      setUploadError(toUserMessage(error))
+      setUploadError(toImageUploadMessage(error))
     } finally {
       if (uploaded.length > 0) onChange([...images, ...uploaded])
       setUploadProgress(null)
@@ -78,7 +77,7 @@ export const ImageGalleryField: React.FC<ImageGalleryFieldProps> = ({
   const uploadHint = () => {
     if (isUploading) return `Uploading... ${uploadProgress}%`
     if (isFull) return `Maximum of ${maxImages} photos reached`
-    return 'Choose image files to upload (PNG, JPG, WebP, max 10MB)'
+    return `Choose image files to upload (${IMAGE_UPLOAD_HINT})`
   }
 
   return (
@@ -149,7 +148,7 @@ export const ImageGalleryField: React.FC<ImageGalleryFieldProps> = ({
         ref={fileInputRef}
         type="file"
         multiple
-        accept="image/png,image/jpeg,image/webp,image/gif"
+        accept={IMAGE_UPLOAD_ACCEPT}
         className="hidden"
         onChange={(e) => {
           void uploadFiles(Array.from(e.target.files ?? []))

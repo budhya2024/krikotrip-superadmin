@@ -1,7 +1,13 @@
 import React, { useId, useRef, useState } from 'react';
 import { AlertCircle, Loader2, RefreshCw, Upload } from 'lucide-react';
 import { uploadAdminImage } from '../../api/media';
-import { toUserMessage } from '../../lib/api-error';
+import {
+  IMAGE_UPLOAD_ACCEPT,
+  IMAGE_UPLOAD_HINT,
+  findImageFileProblem,
+  isRetryableUploadError,
+  toImageUploadMessage,
+} from '../../lib/image-upload';
 import { useTheme } from '../../context/use-theme';
 
 interface ImageUploadFieldProps {
@@ -13,17 +19,6 @@ interface ImageUploadFieldProps {
   placeholder?: string;
   className?: string;
 }
-
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-
-const getFileError = (file: File): string | null => {
-  if (file.size > MAX_IMAGE_BYTES) return 'Image size exceeds 10MB limit';
-  if (file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg')) {
-    return 'SVG images are not supported. Use PNG, JPG, or WEBP.';
-  }
-  if (!file.type.startsWith('image/')) return 'Selected file is not an image.';
-  return null;
-};
 
 interface UploadProgressProps {
   percent: number;
@@ -60,9 +55,9 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
   const [lastSelectedFile, setLastSelectedFile] = useState<File | null>(null);
 
   const processUpload = async (file: File) => {
-    const fileError = getFileError(file);
-    setUploadError(fileError);
-    if (fileError) return;
+    const fileProblem = findImageFileProblem(file);
+    setUploadError(fileProblem);
+    if (fileProblem) return;
 
     setLastSelectedFile(file);
     setIsUploading(true);
@@ -73,7 +68,8 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
       onChange(result.url, result.id);
       setLastSelectedFile(null);
     } catch (error: unknown) {
-      setUploadError(toUserMessage(error));
+      setUploadError(toImageUploadMessage(error));
+      if (!isRetryableUploadError(error)) setLastSelectedFile(null);
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) {
@@ -158,7 +154,7 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
                 {placeholder}
               </span>
               <span className="text-[11px] text-slate-400 mt-0.5">
-                PNG, JPG, WEBP supported
+                {IMAGE_UPLOAD_HINT}
               </span>
             </>
           )}
@@ -188,7 +184,7 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
         id={inputId}
         ref={fileInputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/gif"
+        accept={IMAGE_UPLOAD_ACCEPT}
         className="hidden"
         disabled={isUploading}
         onChange={handleFileChange}

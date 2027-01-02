@@ -38,6 +38,12 @@ import { changeAdminPassword } from '../../api/auth';
 import { updateAdminProfile, type AdminUser } from '../../api/admin';
 import { uploadAdminImage } from '../../api/media';
 import {
+  IMAGE_UPLOAD_ACCEPT,
+  IMAGE_UPLOAD_HINT,
+  findImageFileProblem,
+  toImageUploadMessage,
+} from '../../lib/image-upload';
+import {
   useAdminSettingsQuery,
   useUpdateAdminSettingsMutation,
   type AdminSettings,
@@ -101,8 +107,6 @@ interface AgencyFormState {
 const SUCCESS_NOTICE_MS = 3000;
 const ADMIN_PASSWORD_MIN_LENGTH = 8;
 const ADMIN_PASSWORD_MAX_LENGTH = 128;
-const AVATAR_MAX_BYTES = 10 * 1024 * 1024;
-const AVATAR_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const VENDOR_CANCEL_CUTOFF_MIN_DAYS = 0;
 const VENDOR_CANCEL_CUTOFF_MAX_DAYS = 30;
 
@@ -229,12 +233,6 @@ const withCurrentOption = (options: readonly SelectOption[], current: string): r
   current === '' || options.some((option) => option.value === current)
     ? options
     : [...options, { value: current, label: current }];
-
-const avatarFileProblem = (file: File): string | null => {
-  if (!AVATAR_MIME_TYPES.includes(file.type)) return 'Choose a JPG, PNG or WebP image.';
-  if (file.size > AVATAR_MAX_BYTES) return 'Avatar photo exceeds 10MB limit.';
-  return null;
-};
 
 const toAgencyForm = (settings: AdminSettings): AgencyFormState => ({
   agencyName: settings.agencyName,
@@ -535,7 +533,7 @@ const AvatarRow = ({ name, avatarUrl, uploadProgress, isBusy, onSelect, onRemove
       <div className="space-y-1">
         <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">Profile Avatar Photo</span>
         <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          Displayed in the top navigation bar and sidebar. JPG, PNG or WebP up to 10MB.
+          Displayed in the top navigation bar and sidebar. {IMAGE_UPLOAD_HINT}.
         </p>
         <div className="flex items-center gap-3 pt-1">
           <button
@@ -555,7 +553,7 @@ const AvatarRow = ({ name, avatarUrl, uploadProgress, isBusy, onSelect, onRemove
         <input
           ref={fileInputRef}
           type="file"
-          accept={AVATAR_MIME_TYPES.join(',')}
+          accept={IMAGE_UPLOAD_ACCEPT}
           className="hidden"
           onChange={handleFileChange}
         />
@@ -584,7 +582,7 @@ const ProfileCard = ({ adminUser, refreshSession }: ProfileCardProps) => {
   };
 
   const handleAvatarSelected = async (file: File) => {
-    const problem = avatarFileProblem(file);
+    const problem = findImageFileProblem(file);
     if (problem) {
       showError(problem);
       return;
@@ -595,7 +593,7 @@ const ProfileCard = ({ adminUser, refreshSession }: ProfileCardProps) => {
       const uploaded = await uploadAdminImage(file, 'avatar', setUploadProgress);
       await updateAvatar(uploaded.id, 'Profile photo updated successfully!');
     } catch (error: unknown) {
-      showError(toUserMessage(error));
+      showError(toImageUploadMessage(error));
     } finally {
       setUploadProgress(null);
     }

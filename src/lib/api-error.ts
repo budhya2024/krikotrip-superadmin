@@ -42,10 +42,10 @@ const firstFieldError = (details: unknown): string | null => {
   return null
 }
 
-const isTimeoutError = (error: unknown): boolean =>
+export const isTimeoutError = (error: unknown): boolean =>
   isAxiosError(error) && (error.code === AxiosError.ECONNABORTED || error.code === AxiosError.ETIMEDOUT)
 
-const isNetworkError = (error: unknown): boolean =>
+export const isNetworkError = (error: unknown): boolean =>
   isAxiosError(error) && error.code === AxiosError.ERR_NETWORK
 
 export const toUserMessage = (error: unknown): string => {
@@ -69,6 +69,10 @@ export const toUserMessage = (error: unknown): string => {
         return error.message || 'Please check your inputs and try again.'
       case 'SERVICE_UNAVAILABLE':
         return 'The service is temporarily unavailable. Please try again shortly.'
+      case 'HTTP_ERROR':
+        return error.statusCode >= 500
+          ? 'The server is not responding right now. Please try again in a minute.'
+          : 'Something went wrong. Please try again.'
       default:
         return error.message || 'An unexpected error occurred.'
     }
